@@ -134,16 +134,16 @@ enum AppliedKind {
 // ==================== ACCOUNTS ====================
 
 model User {
-  id           Int       @id @default(autoincrement())
+  id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique
   passwordHash String?   @map("password_hash")
   name         String?
   avatarUrl    String?   @map("avatar_url")
   role         Role      @default(USER)
-  storeId      Int?      @map("store_id")
+  storeId      String?   @map("store_id") @db.Uuid
   isVerified   Boolean   @default(false) @map("is_verified")
   referralCode String    @unique @map("referral_code")
-  referredById Int?      @map("referred_by_id")
+  referredById String?   @map("referred_by_id") @db.Uuid
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
   deletedAt    DateTime? @map("deleted_at")
@@ -169,8 +169,8 @@ model User {
 }
 
 model OauthAccount {
-  id                Int      @id @default(autoincrement())
-  userId            Int      @map("user_id")
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
   provider          String
   providerAccountId String   @map("provider_account_id")
   createdAt         DateTime @default(now()) @map("created_at")
@@ -182,8 +182,8 @@ model OauthAccount {
 }
 
 model UserToken {
-  id        Int       @id @default(autoincrement())
-  userId    Int       @map("user_id")
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
   type      TokenType
   tokenHash String    @unique @map("token_hash")
   newEmail  String?   @map("new_email")
@@ -223,8 +223,8 @@ model City {
 }
 
 model Address {
-  id            Int       @id @default(autoincrement())
-  userId        Int       @map("user_id")
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
   label         String
   recipientName String    @map("recipient_name")
   phone         String
@@ -246,7 +246,7 @@ model Address {
 }
 
 model Store {
-  id            Int       @id @default(autoincrement())
+  id            String    @id @default(uuid()) @db.Uuid
   name          String    @unique
   addressLine   String    @map("address_line")
   cityId        Int       @map("city_id")
@@ -290,7 +290,7 @@ model Category {
 }
 
 model Product {
-  id          Int       @id @default(autoincrement())
+  id          String    @id @default(uuid()) @db.Uuid
   categoryId  Int       @map("category_id")
   name        String    @unique
   slug        String    @unique
@@ -316,7 +316,7 @@ model Product {
 
 model ProductImage {
   id        Int      @id @default(autoincrement())
-  productId Int      @map("product_id")
+  productId String   @map("product_id") @db.Uuid
   url       String
   sortOrder Int      @default(0) @map("sort_order")
   createdAt DateTime @default(now()) @map("created_at")
@@ -330,8 +330,8 @@ model ProductImage {
 
 model Stock {
   id        Int      @id @default(autoincrement())
-  storeId   Int      @map("store_id")
-  productId Int      @map("product_id")
+  storeId   String   @map("store_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
   quantity  Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -353,9 +353,9 @@ model StockJournal {
   quantityBefore  Int           @map("quantity_before")
   quantityAfter   Int           @map("quantity_after")
   note            String?       @db.Text
-  orderId         Int?          @map("order_id")
-  stockMutationId Int?          @map("stock_mutation_id")
-  createdById     Int?          @map("created_by_id")
+  orderId         String?       @map("order_id") @db.Uuid
+  stockMutationId String?       @map("stock_mutation_id") @db.Uuid
+  createdById     String?       @map("created_by_id") @db.Uuid
   createdAt       DateTime      @default(now()) @map("created_at")
 
   stock         Stock          @relation(fields: [stockId], references: [id])
@@ -368,14 +368,14 @@ model StockJournal {
 }
 
 model StockMutation {
-  id            Int            @id @default(autoincrement())
-  fromStoreId   Int            @map("from_store_id")
-  toStoreId     Int            @map("to_store_id")
-  productId     Int            @map("product_id")
+  id            String         @id @default(uuid()) @db.Uuid
+  fromStoreId   String         @map("from_store_id") @db.Uuid
+  toStoreId     String         @map("to_store_id") @db.Uuid
+  productId     String         @map("product_id") @db.Uuid
   quantity      Int
-  orderId       Int?           @map("order_id")
+  orderId       String?        @map("order_id") @db.Uuid
   status        MutationStatus @default(IN_TRANSIT)
-  requestedById Int            @map("requested_by_id")
+  requestedById String         @map("requested_by_id") @db.Uuid
   arrivedAt     DateTime?      @map("arrived_at")
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
@@ -393,9 +393,9 @@ model StockMutation {
 // ==================== DISCOUNTS ====================
 
 model Discount {
-  id          Int          @id @default(autoincrement())
-  storeId     Int          @map("store_id")
-  productId   Int?         @map("product_id")
+  id          String       @id @default(uuid()) @db.Uuid
+  storeId     String       @map("store_id") @db.Uuid
+  productId   String?      @map("product_id") @db.Uuid
   name        String
   type        DiscountType
   valueType   ValueType?   @map("value_type")
@@ -407,7 +407,7 @@ model Discount {
   startAt     DateTime     @map("start_at")
   endAt       DateTime     @map("end_at")
   isActive    Boolean      @default(true) @map("is_active")
-  createdById Int          @map("created_by_id")
+  createdById String       @map("created_by_id") @db.Uuid
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
   deletedAt   DateTime?    @map("deleted_at")
@@ -424,7 +424,7 @@ model Discount {
 // ==================== VOUCHERS ====================
 
 model Voucher {
-  id                 Int            @id @default(autoincrement())
+  id                 String         @id @default(uuid()) @db.Uuid
   name               String
   description        String?        @db.Text
   scope              VoucherScope
@@ -432,14 +432,14 @@ model Voucher {
   value              Int
   maxDiscount        Int?           @map("max_discount")
   minPurchase        Int?           @map("min_purchase")
-  productId          Int?           @map("product_id")
-  storeId            Int?           @map("store_id")
+  productId          String?        @map("product_id") @db.Uuid
+  storeId            String?        @map("store_id") @db.Uuid
   trigger            VoucherTrigger
   triggerMinPurchase Int?           @map("trigger_min_purchase")
   triggerOrderCount  Int?           @map("trigger_order_count")
   validDays          Int            @map("valid_days")
   isActive           Boolean        @default(true) @map("is_active")
-  createdById        Int            @map("created_by_id")
+  createdById        String         @map("created_by_id") @db.Uuid
   createdAt          DateTime       @default(now()) @map("created_at")
   updatedAt          DateTime       @updatedAt @map("updated_at")
   deletedAt          DateTime?      @map("deleted_at")
@@ -453,14 +453,14 @@ model Voucher {
 }
 
 model UserVoucher {
-  id            Int       @id @default(autoincrement())
-  userId        Int       @map("user_id")
-  voucherId     Int       @map("voucher_id")
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  voucherId     String    @map("voucher_id") @db.Uuid
   code          String    @unique
-  sourceOrderId Int?      @map("source_order_id")
+  sourceOrderId String?   @map("source_order_id") @db.Uuid
   expiresAt     DateTime  @map("expires_at")
   usedAt        DateTime? @map("used_at")
-  usedOrderId   Int?      @unique @map("used_order_id")
+  usedOrderId   String?   @unique @map("used_order_id") @db.Uuid
   createdAt     DateTime  @default(now()) @map("created_at")
 
   user           User            @relation(fields: [userId], references: [id])
@@ -475,8 +475,8 @@ model UserVoucher {
 // ==================== SHOPPING CART ====================
 
 model Cart {
-  id        Int      @id @default(autoincrement())
-  userId    Int      @unique @map("user_id")
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -488,8 +488,8 @@ model Cart {
 
 model CartItem {
   id        Int      @id @default(autoincrement())
-  cartId    Int      @map("cart_id")
-  productId Int      @map("product_id")
+  cartId    String   @map("cart_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
   quantity  Int
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -504,11 +504,11 @@ model CartItem {
 // ==================== ORDERS ====================
 
 model Order {
-  id               Int           @id @default(autoincrement())
+  id               String        @id @default(uuid()) @db.Uuid
   orderNumber      String        @unique @map("order_number")
-  userId           Int           @map("user_id")
-  storeId          Int           @map("store_id")
-  addressId        Int?          @map("address_id")
+  userId           String        @map("user_id") @db.Uuid
+  storeId          String        @map("store_id") @db.Uuid
+  addressId        String?       @map("address_id") @db.Uuid
   recipientName    String        @map("recipient_name")
   phone            String
   addressLine      String        @map("address_line")
@@ -556,8 +556,8 @@ model Order {
 
 model OrderItem {
   id             Int    @id @default(autoincrement())
-  orderId        Int    @map("order_id")
-  productId      Int    @map("product_id")
+  orderId        String @map("order_id") @db.Uuid
+  productId      String @map("product_id") @db.Uuid
   productName    String @map("product_name")
   categoryId     Int    @map("category_id")
   quantity       Int
@@ -576,10 +576,10 @@ model OrderItem {
 
 model OrderDiscount {
   id            Int         @id @default(autoincrement())
-  orderId       Int         @map("order_id")
+  orderId       String      @map("order_id") @db.Uuid
   orderItemId   Int?        @map("order_item_id")
-  discountId    Int?        @map("discount_id")
-  userVoucherId Int?        @map("user_voucher_id")
+  discountId    String?     @map("discount_id") @db.Uuid
+  userVoucherId String?     @map("user_voucher_id") @db.Uuid
   kind          AppliedKind
   name          String
   amount        Int
@@ -596,14 +596,14 @@ model OrderDiscount {
 // ==================== PAYMENTS ====================
 
 model Payment {
-  id           Int           @id @default(autoincrement())
-  orderId      Int           @map("order_id")
+  id           String        @id @default(uuid()) @db.Uuid
+  orderId      String        @map("order_id") @db.Uuid
   method       PaymentMethod
   amount       Int
   proofUrl     String?       @map("proof_url")
   gatewayRef   String?       @map("gateway_ref")
   status       PaymentStatus @default(PENDING)
-  reviewedById Int?          @map("reviewed_by_id")
+  reviewedById String?       @map("reviewed_by_id") @db.Uuid
   reviewedAt   DateTime?     @map("reviewed_at")
   rejectReason String?       @map("reject_reason") @db.Text
   paidAt       DateTime?     @map("paid_at")
@@ -620,10 +620,10 @@ model Payment {
 
 model OrderStatusHistory {
   id          Int          @id @default(autoincrement())
-  orderId     Int          @map("order_id")
+  orderId     String       @map("order_id") @db.Uuid
   fromStatus  OrderStatus? @map("from_status")
   toStatus    OrderStatus  @map("to_status")
-  changedById Int?         @map("changed_by_id")
+  changedById String?      @map("changed_by_id") @db.Uuid
   note        String?      @db.Text
   createdAt   DateTime     @default(now()) @map("created_at")
 

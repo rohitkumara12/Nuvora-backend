@@ -1,0 +1,43 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import { corsOptions } from './config/cors.config';
+import { errorMiddleware } from './middleware/error.middleware';
+
+// ==========================================
+// GLENN - FEATURE 1 SPRINT 1
+// Homepage & Location-Based Store Selection
+// ==========================================
+import { StoresRoute } from './features/feature1-sprint1/stores/stores.route';
+
+const PORT: number = parseInt(process.env.PORT!);
+const API_PREFIX: string = process.env.API_PREFIX!;
+const app = express();
+
+// CORS configuration
+app.use(cors(corsOptions));
+
+// Parse JSON request body
+app.use(express.json());
+
+// Parse cookies for JWT authentication
+app.use(cookieParser());
+
+// ==========================================
+// GLENN - FEATURE 1 SPRINT 1
+// Homepage & Location-Based Store Routes
+// ==========================================
+app.use(`${API_PREFIX}/stores`, StoresRoute);
+
+// ==========================================
+// GLOBAL ERROR HANDLING
+// Wajib dipasang setelah semua routes
+// ==========================================
+app.use(errorMiddleware);
+
+app.listen(PORT, () => {
+  console.log(`Application Running on PORT: ${PORT}`);
+});
+
+export default app;
