@@ -44,8 +44,8 @@ const stores = [
     name: 'Nuvora FreshHub BSD',
     addressLine: 'BSD City, Tangerang Selatan',
     cityId: 3674,
-    latitude: -6.302500,
-    longitude: 106.652500,
+    latitude: -6.3025,
+    longitude: 106.6525,
     maxDistanceKm: 10,
     isMain: true,
     isActive: true,
@@ -55,8 +55,8 @@ const stores = [
     name: 'Nuvora FreshHub Gading Serpong',
     addressLine: 'Gading Serpong, Kabupaten Tangerang',
     cityId: 3603,
-    latitude: -6.244700,
-    longitude: 106.628900,
+    latitude: -6.2447,
+    longitude: 106.6289,
     maxDistanceKm: 10,
     isMain: false,
     isActive: true,
@@ -66,8 +66,8 @@ const stores = [
     name: 'Nuvora FreshHub Alam Sutera',
     addressLine: 'Alam Sutera, Kota Tangerang',
     cityId: 3671,
-    latitude: -6.225600,
-    longitude: 106.657700,
+    latitude: -6.2256,
+    longitude: 106.6577,
     maxDistanceKm: 10,
     isMain: false,
     isActive: true,
@@ -77,31 +77,39 @@ const stores = [
     name: 'Nuvora FreshHub Fatmawati',
     addressLine: 'Fatmawati, Jakarta Selatan',
     cityId: 3174,
-    latitude: -6.291300,
-    longitude: 106.795700,
+    latitude: -6.2913,
+    longitude: 106.7957,
     maxDistanceKm: 10,
     isMain: false,
     isActive: true,
   },
 ];
 
-async function main() {
+async function seedProvinces() {
   await prisma.province.createMany({
     data: provinces,
     skipDuplicates: true,
   });
+}
 
+async function seedCities() {
   await prisma.city.createMany({
     data: cities,
     skipDuplicates: true,
   });
+}
 
+async function seedStores() {
   await prisma.store.createMany({
     data: stores,
     skipDuplicates: true,
   });
+}
 
-  console.log('Database seeding completed!');
+async function main() {
+  await seedProvinces();
+  await seedCities();
+  await seedStores();
 }
 
 main()

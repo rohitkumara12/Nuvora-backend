@@ -5,7 +5,7 @@ import { getNearestStoreSchema } from './stores.validator';
 
 export class StoresController {
   // FEATURE 1 - SPRINT 1: Main Store
-  static async getMainStore(req: Request, res: Response) {
+  static async getMainStore(_req: Request, res: Response) {
     const mainStore = await StoresService.getMainStore();
 
     res.status(200).json({
@@ -19,9 +19,7 @@ export class StoresController {
 
   // FEATURE 1 - SPRINT 1: Nearest Store
   static async getNearestStore(req: Request, res: Response) {
-    const { query } = validate(getNearestStoreSchema, {
-      query: req.query,
-    });
+    const { query } = validate(getNearestStoreSchema, { query: req.query });
 
     const nearestStore = await StoresService.getNearestStore(
       query.latitude,

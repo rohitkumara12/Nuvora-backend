@@ -1,14 +1,14 @@
 import { AppError } from '../errors/appError';
 import { ZodType } from 'zod';
 
-export function validate(schema: ZodType, data: unknown): any {
+export function validate<T>(schema: ZodType<T>, data: unknown): T {
   const result = schema.safeParse(data);
 
   if (!result.success) {
-    const details = result.error.issues.map((issue) => issue?.message);
+    const details = result.error.issues.map((issue) => issue.message);
 
-    throw new AppError(422, details?.join(', '));
+    throw new AppError(422, details.join(', '));
   }
 
-  return result?.data;
+  return result.data;
 }
