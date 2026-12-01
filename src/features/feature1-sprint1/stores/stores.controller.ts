@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { StoresService } from './stores.service';
-import { validate } from '../../../validator/validate';
-import { getNearestStoreSchema } from './stores.validator';
+import { validate } from '../../../validators/validate';
+import { getNearestStoreSchema } from '../../../validators/stores.validator';
 
 export class StoresController {
   // FEATURE 1 - SPRINT 1: Main Store
