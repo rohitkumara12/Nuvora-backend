@@ -457,7 +457,7 @@ enum AppliedKind {
 // ==================== ACCOUNTS ====================
 
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
+  id           String    @id @default(uuid(7)) @db.Uuid
   email        String    @unique
   passwordHash String?   @map("password_hash")
   name         String?
@@ -492,7 +492,7 @@ model User {
 }
 
 model OauthAccount {
-  id                String   @id @default(uuid()) @db.Uuid
+  id                String   @id @default(uuid(7)) @db.Uuid
   userId            String   @map("user_id") @db.Uuid
   provider          String
   providerAccountId String   @map("provider_account_id")
@@ -505,7 +505,7 @@ model OauthAccount {
 }
 
 model UserToken {
-  id        String    @id @default(uuid()) @db.Uuid
+  id        String    @id @default(uuid(7)) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   type      TokenType
   tokenHash String    @unique @map("token_hash")
@@ -546,7 +546,7 @@ model City {
 }
 
 model Address {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String    @id @default(uuid(7)) @db.Uuid
   userId        String    @map("user_id") @db.Uuid
   label         String
   recipientName String    @map("recipient_name")
@@ -569,7 +569,7 @@ model Address {
 }
 
 model Store {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String    @id @default(uuid(7)) @db.Uuid
   name          String    @unique
   addressLine   String    @map("address_line")
   cityId        Int       @map("city_id")
@@ -601,7 +601,7 @@ enum token_type {
 }
 
 model Product {
-  id          String    @id @default(uuid()) @db.Uuid
+  id          String    @id @default(uuid(7)) @db.Uuid
   categoryId  Int       @map("category_id")
   name        String    @unique
   slug        String    @unique
@@ -679,7 +679,7 @@ model StockJournal {
 }
 
 model StockMutation {
-  id            String         @id @default(uuid()) @db.Uuid
+  id            String         @id @default(uuid(7)) @db.Uuid
   fromStoreId   String         @map("from_store_id") @db.Uuid
   toStoreId     String         @map("to_store_id") @db.Uuid
   productId     String         @map("product_id") @db.Uuid
@@ -704,7 +704,7 @@ model StockMutation {
 // ==================== DISCOUNTS ====================
 
 model Discount {
-  id          String       @id @default(uuid()) @db.Uuid
+  id          String       @id @default(uuid(7)) @db.Uuid
   storeId     String       @map("store_id") @db.Uuid
   productId   String?      @map("product_id") @db.Uuid
   name        String
@@ -735,7 +735,7 @@ model Discount {
 // ==================== VOUCHERS ====================
 
 model Voucher {
-  id                 String         @id @default(uuid()) @db.Uuid
+  id                 String         @id @default(uuid(7)) @db.Uuid
   name               String
   description        String?        @db.Text
   scope              VoucherScope
@@ -764,7 +764,7 @@ model Voucher {
 }
 
 model UserVoucher {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String    @id @default(uuid(7)) @db.Uuid
   userId        String    @map("user_id") @db.Uuid
   voucherId     String    @map("voucher_id") @db.Uuid
   code          String    @unique
@@ -786,7 +786,7 @@ model UserVoucher {
 // ==================== SHOPPING CART ====================
 
 model Cart {
-  id        String   @id @default(uuid()) @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Uuid
   userId    String   @unique @map("user_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -815,7 +815,7 @@ model CartItem {
 // ==================== ORDERS ====================
 
 model Order {
-  id               String        @id @default(uuid()) @db.Uuid
+  id               String        @id @default(uuid(7)) @db.Uuid
   orderNumber      String        @unique @map("order_number")
   userId           String        @map("user_id") @db.Uuid
   storeId          String        @map("store_id") @db.Uuid
@@ -907,7 +907,7 @@ model OrderDiscount {
 // ==================== PAYMENTS ====================
 
 model Payment {
-  id           String        @id @default(uuid()) @db.Uuid
+  id           String        @id @default(uuid(7)) @db.Uuid
   orderId      String        @map("order_id") @db.Uuid
   method       PaymentMethod
   amount       Int

@@ -1,3 +1,9 @@
+import { app } from './app';
+import { env } from './config/env';
+
+app.listen(env.PORT, () => {
+  console.log(`🚀 Nuvora API berjalan di http://localhost:${env.PORT}`);
+});
 import app from "./app";
 
 const PORT = process.env.PORT || 3000;
