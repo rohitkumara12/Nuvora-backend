@@ -3,7 +3,8 @@ import { Role, OrderStatus, Prisma, TokenType } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/appError';
 import { createInvitation, sendInvitationEmail } from '../auth/invitation.service';
-import type { CreateStoreAdminInput, UpdateStoreAdminInput } from './admin.schema';
+import type { CreateStoreAdminInput, ListStoresQuery, ListUsersQuery, UpdateStoreAdminInput } from './admin.schema';
+import { paginated, toPrismaPage } from '../../utils/pagination';
 
 type Actor = { role: Role; storeId: string | null };
 
@@ -65,7 +66,7 @@ function toAdminUser({ tokens, ...user }: AdminUserRow) {
   };
 }
 
-export async function listUsers(params: { page: number; limit: number; search?: string; role?: Role }) {
+export async function listUsers(params: ListUsersQuery) {
   const where: Prisma.UserWhereInput = {
     deletedAt: null,
     ...(params.role && { role: params.role }),
@@ -82,23 +83,33 @@ export async function listUsers(params: { page: number; limit: number; search?: 
       where,
       select: adminUserSelect,
       orderBy: { createdAt: 'desc' },
-      skip: (params.page - 1) * params.limit,
-      take: params.limit,
+      ...toPrismaPage(params),
     }),
     prisma.user.count({ where }),
   ]);
 
-  return { items: items.map(toAdminUser), meta: { page: params.page, limit: params.limit, total } };
+  return paginated(items.map(toAdminUser), params, total);
 }
 
 // ==================== STORE ADMIN MANAGEMENT (super admin) ====================
 
-export async function listStores() {
-  return prisma.store.findMany({
-    where: { deletedAt: null },
-    select: { id: true, name: true, isMain: true, isActive: true },
-    orderBy: [{ isMain: 'desc' }, { name: 'asc' }],
-  });
+export async function listStores(params: ListStoresQuery) {
+  const where: Prisma.StoreWhereInput = {
+    deletedAt: null,
+    ...(params.search && { name: { contains: params.search, mode: 'insensitive' } }),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.store.findMany({
+      where,
+      select: { id: true, name: true, isMain: true, isActive: true },
+      orderBy: [{ isMain: 'desc' }, { name: 'asc' }],
+      ...toPrismaPage(params),
+    }),
+    prisma.store.count({ where }),
+  ]);
+
+  return paginated(items, params, total);
 }
 
 async function assertStoreExists(storeId: string) {

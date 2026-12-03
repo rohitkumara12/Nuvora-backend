@@ -15,6 +15,12 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().default('Nuvora <no-reply@nuvora.dev>'),
+
+  // Storage upload (Supabase Storage). Jika SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY kosong,
+  // file disimpan di folder lokal `uploads/` (mode development).
+  SUPABASE_URL: z.url().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  SUPABASE_BUCKET: z.string().default('nuvora'),
 });
 
 const parsed = envSchema.safeParse(process.env);
