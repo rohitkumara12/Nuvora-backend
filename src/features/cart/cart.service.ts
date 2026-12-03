@@ -1,70 +1,29 @@
-
-import { AppError } from "../../errors/appError";
-import { prisma } from "../../lib/prisma";
-import { randomUUID } from "node:crypto";
-
-
-interface AddCartItemParams{
-    userId: string;
-    productId : string;
-    quantity : number;
-}
-
+import { prisma } from '../../lib/prisma';
+import { AppError } from '../../errors/appError';
+import type { AddCartItemInput } from './cart.schema';
 
 export class CartService {
-    static async addCartItem({
-        userId,
-        productId,
-        quantity,
-    }: AddCartItemParams) {
-        if (!Number.isInteger(quantity) || quantity <= 0){
-            throw new AppError(400,"Quantity must be a positive integer");
-        }
-        const product = await prisma.products.findUnique({
-            where : {
-                id : productId,
-            },
-        });
-        if (!product){
-            throw new AppError(404,"Product not found")
-        }
-        const result = await prisma.$transaction(async(tx)=>{
-       
-            const cart = await tx.carts.upsert({
-            where : {
-                user_id : userId,
-            },
-            update : {
-                updated_at : new Date(),
-            },
-            create : {
-                id : randomUUID(),
-                user_id : userId,
-                updated_at : new Date()
-            }
-        })
+  /** Tambah produk ke keranjang user; jika sudah ada, jumlahnya ditambahkan. */
+  static async addCartItem(userId: string, { productId, quantity }: AddCartItemInput) {
+    const product = await prisma.product.findFirst({
+      where: { id: productId, isActive: true, deletedAt: null },
+      select: { id: true },
+    });
+    if (!product) throw AppError.notFound('Produk tidak ditemukan');
 
-        const CartItem = await tx.cart_items.upsert({
-            where : {
-                cart_id_product_id : {
-                    product_id : productId,
-                    cart_id : cart.id
-                },
-            },
-            update : {
-                quantity : {increment: quantity},
-                updated_at : new Date()
-            },
-            create : {
-                cart_id : cart.id,
-                product_id : product.id,
-                quantity : quantity,
-                updated_at : new Date()
-            }
-        })
-        return CartItem
-        })
-        return result
-        
-    }
+    return prisma.$transaction(async (tx) => {
+      // Satu user hanya punya satu keranjang (userId unik).
+      const cart = await tx.cart.upsert({
+        where: { userId },
+        update: {},
+        create: { userId },
+      });
+
+      return tx.cartItem.upsert({
+        where: { cartId_productId: { cartId: cart.id, productId: product.id } },
+        update: { quantity: { increment: quantity } },
+        create: { cartId: cart.id, productId: product.id, quantity },
+      });
+    });
+  }
 }

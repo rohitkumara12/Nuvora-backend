@@ -1,22 +1,15 @@
-import { success } from "zod";
-import { createCartSchema } from "../../validator/cart.validator";
-import { validate } from "../../validator/validate";
-import { CartService } from "./cart.service";
+import type { Request, Response } from 'express';
+import { CartService } from './cart.service';
 
-import { Request,Response } from "express";
+export class CartController {
+  static async addCartItem(req: Request, res: Response) {
+    // Body sudah divalidasi oleh validateBody(addCartItemSchema) di router.
+    const item = await CartService.addCartItem(req.user!.id, req.body);
 
-export class CartControllers{
-
-    static async addCartItem (req : Request, res : Response) {
-    const {body} = validate(createCartSchema,{
-        body : req.body,
-        
-    });
-    const cart = await CartService.addCartItem(body);
     res.status(201).json({
-        success : true,
-        message : "item created successfully",
-        data : cart
-    })
-    }
+      success: true,
+      message: 'Produk ditambahkan ke keranjang',
+      data: item,
+    });
+  }
 }

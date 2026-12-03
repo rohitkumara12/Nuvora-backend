@@ -1,28 +1,18 @@
-import { Request, Response, NextFunction } from "express";
-import { order_status } from "@prisma/client";
-import { updateOrderSatus } from "./order.service";
-import { AppError } from "../../errors/appError";
+import type { Request, Response } from 'express';
+import { AppError } from '../../errors/appError';
+import { updateOrderStatus } from './order.service';
+import { orderIdParamSchema } from './order.schema';
 
+export async function updateOrderStatusController(req: Request, res: Response) {
+  const params = orderIdParamSchema.safeParse(req.params);
+  if (!params.success) throw AppError.badRequest('ID pesanan tidak valid');
 
-export async function updateOrderStatusController(
-    req : Request,
-    res : Response,
-    next : NextFunction
-) {
-    const orderId = req.params.orderId;
-    const {nextStatus,note} = req.body;
+  // Body sudah divalidasi oleh validateBody(updateOrderStatusSchema) di router.
+  const updatedOrder = await updateOrderStatus(params.data.orderId, req.user!, req.body);
 
-
-    if(typeof orderId !== "string"){
-        throw new AppError(400,"Invalid order ID")
-    }
-    const updatedOrder = await updateOrderSatus ({
-        orderId,
-        nextStatus,
-        note,
-    });
-    return res.status(200).json({
-        message : "Order status updated successfully",
-        data : updatedOrder
-    })
+  res.status(200).json({
+    success: true,
+    message: 'Status pesanan berhasil diperbarui',
+    data: updatedOrder,
+  });
 }

@@ -6,6 +6,9 @@ import cookieParser from 'cookie-parser';
 import { env, isProduction } from './config/env';
 import { authRouter } from './features/auth/auth.router';
 import { adminRouter } from './features/admin/admin.router';
+import { storesRouter } from './features/stores/stores.router';
+import { cartRouter } from './features/cart/cart.router';
+import { orderRouter } from './features/order/order.router';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
 
 export const app = express();
@@ -22,22 +25,9 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
+app.use('/api/stores', storesRouter);
+app.use('/api/cart', cartRouter);
+app.use('/api/orders', orderRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
-import express  from "express";
-import orderRouter from "./features/order/order.routes";
-import { errorHandler } from "./errors/errorHandler";
-import { CartRouter } from "./features/cart/cart.routes";
-
-const app = express()
-
-app.use(express.json());
-app.use("/orders",orderRouter)
-app.use("/cart",CartRouter)
-
-
-
-app.use(errorHandler);
-
-export default app;
