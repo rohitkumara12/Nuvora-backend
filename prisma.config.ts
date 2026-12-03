@@ -8,6 +8,8 @@ export default defineConfig({
     seed: `npx tsx prisma/seed.ts`,
   },
   datasource: {
-    url: process.env['DIRECT_URL'],
+    // DIRECT_URL (koneksi langsung, tanpa pooler) disarankan untuk migrate di Supabase.
+    // Jika tidak diisi, pakai DATABASE_URL.
+    url: process.env['DIRECT_URL'] ?? process.env['DATABASE_URL'],
   },
 });

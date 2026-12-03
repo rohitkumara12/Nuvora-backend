@@ -1,59 +1,38 @@
-import { prisma } from "../../lib/prisma";
-import { order_status } from "@prisma/client";
-import { isValidOrderTransition } from "../../constants/order-status";
-import { AppError } from "../../errors/appError";
+import { Role } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
+import { AppError } from '../../errors/appError';
+import { storeScope } from '../admin/admin.service';
+import { isValidOrderTransition } from './order-status';
+import type { UpdateOrderStatusInput } from './order.schema';
 
-interface UpdateOrderStatusParams{
-    orderId : string;
-    nextStatus: order_status;
-    changeById?: string;
-    note?: string;
-}
+type Actor = { id: string; role: Role; storeId: string | null };
 
-export async function updateOrderSatus({
-    orderId,
-    nextStatus,
-    changeById,
-    note,
-}:UpdateOrderStatusParams) {
-    return await prisma.$transaction(async(tx)=> {
-        const order = await tx.orders.findUnique({
-            where : {
-                id : orderId
-            },
+/** Ubah status pesanan sesuai alur yang diizinkan dan catat riwayatnya. */
+export async function updateOrderStatus(orderId: string, actor: Actor, { nextStatus, note }: UpdateOrderStatusInput) {
+  return prisma.$transaction(async (tx) => {
+    // Store admin hanya bisa mengubah pesanan tokonya sendiri.
+    const order = await tx.order.findFirst({ where: { id: orderId, ...storeScope(actor) } });
+    if (!order) throw AppError.notFound('Pesanan tidak ditemukan');
 
-        });
-        if (!order){
-            throw new AppError(404,"Order Not found");
-        }
+    if (!isValidOrderTransition(order.status, nextStatus)) {
+      throw AppError.badRequest(`Status pesanan tidak bisa diubah dari ${order.status} ke ${nextStatus}`);
+    }
 
-        const isValid = isValidOrderTransition(
-            order.status,
-            nextStatus,
-        );
-
-        if (!isValid){
-            throw new AppError(400,`Invalid order status transition: ${order.status}-> ${nextStatus}`,)
-        }
-        const updatedOrder = await tx.orders.update({
-            where : {
-                id : orderId,
-            },
-            data : {
-                status : nextStatus
-            },
-        });
-    await tx.order_status_histories.create({
-        data : {
-            from_status : order.status,
-            to_status : nextStatus,
-            note : note ?? null,
-            changed_by_id : changeById ?? null,
-            order_id : order.id,
-        },
+    const updatedOrder = await tx.order.update({
+      where: { id: order.id },
+      data: { status: nextStatus },
     });
 
-    return updatedOrder
-    })
-}
+    await tx.orderStatusHistory.create({
+      data: {
+        orderId: order.id,
+        fromStatus: order.status,
+        toStatus: nextStatus,
+        changedById: actor.id,
+        note: note ?? null,
+      },
+    });
 
+    return updatedOrder;
+  });
+}

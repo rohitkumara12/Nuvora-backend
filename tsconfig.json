@@ -8,5 +8,9 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "types": ["node"]
+  },
+  // ts-node (dipakai nodemon di `npm run dev`) perlu ini agar memuat src/types/express.d.ts (req.user).
+  "ts-node": {
+    "files": true
   }
 }

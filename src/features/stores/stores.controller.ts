@@ -1,7 +1,8 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
+import { z } from 'zod';
+import { AppError } from '../../errors/appError';
 import { StoresService } from './stores.service';
-import { validate } from '../../../validators/validate';
-import { getNearestStoreSchema } from '../../../validators/stores.validator';
+import { nearestStoreQuerySchema } from './stores.schema';
 
 export class StoresController {
   // FEATURE 1 - SPRINT 1: Main Store
@@ -19,12 +20,12 @@ export class StoresController {
 
   // FEATURE 1 - SPRINT 1: Nearest Store
   static async getNearestStore(req: Request, res: Response) {
-    const { query } = validate(getNearestStoreSchema, { query: req.query });
+    const parsed = nearestStoreQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      throw AppError.badRequest('Query tidak valid', z.flattenError(parsed.error).fieldErrors);
+    }
 
-    const nearestStore = await StoresService.getNearestStore(
-      query.latitude,
-      query.longitude,
-    );
+    const nearestStore = await StoresService.getNearestStore(parsed.data.latitude, parsed.data.longitude);
 
     res.status(200).json({
       success: true,

@@ -1,7 +1,7 @@
 import type { Store } from '@prisma/client';
-import { prisma } from '../../../config/prisma-client.config';
-import { AppError } from '../../../errors/appError';
-import { calculateDistance } from '../../../utils/haversine';
+import { prisma } from '../../lib/prisma';
+import { AppError } from '../../errors/appError';
+import { calculateDistance } from '../../utils/haversine';
 
 interface StoreWithDistance {
   store: Store;
@@ -20,7 +20,7 @@ export class StoresService {
     });
 
     if (!store) {
-      throw new AppError(404, 'Main store not found');
+      throw AppError.notFound('Toko utama tidak ditemukan');
     }
 
     return store;
@@ -49,7 +49,7 @@ export class StoresService {
     });
 
     if (stores.length === 0) {
-      throw new AppError(404, 'No active stores found');
+      throw AppError.notFound('Belum ada toko yang aktif');
     }
 
     return stores;
