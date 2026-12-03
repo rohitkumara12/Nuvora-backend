@@ -2,6 +2,8 @@
 import { AppError } from "../../errors/appError";
 import { prisma } from "../../lib/prisma";
 import { randomUUID } from "node:crypto";
+import { UpdateCartInput } from "../../validator/cart.validator";
+import { count } from "node:console";
 
 
 interface AddCartItemParams{
@@ -67,4 +69,83 @@ export class CartService {
         return result
         
     }
+
+    static async getCartItems(Id: string) {
+        const cart = await prisma.carts.findFirst({
+            where : { 
+                user_id : Id
+        },
+        include : {
+            cart_items : {
+                include : {
+                    products : true
+                },
+            },
+        },
+        });
+        if (!cart) {
+            throw new AppError(404,"Cart not found")
+        }
+        return cart ;
+    }
+    static async updateCartItem(
+        id: number, 
+        data : UpdateCartInput
+    ) {
+        if (!Number.isInteger(data.quantity) || data.quantity <= 0){
+            throw new AppError(400,"Quantity must be a positive integer");
+        }
+
+        const cartItem = await prisma.cart_items.findUnique({
+            where : {
+                id : id
+            },
+        })
+        if (!cartItem){
+            throw new AppError(404,"Cart item not found")
+        }
+        const updatedCartItem = await prisma.cart_items.update({
+            where : {
+                id : id
+            },
+            data 
+        })
+        return updatedCartItem
+    }
+
+    static async deleteCartItem(
+        id : number,
+    ) {
+        const cartItem = await prisma.cart_items.delete({
+            where : {
+                id : id
+            } 
+        })
+        return cartItem
+    }
+
+static async getCartCount (
+    userId : string
+) {
+    const cart = await prisma.carts.findUnique({
+        where : {
+            user_id : userId,
+        }
+    })
+    if (!cart){
+            return { count: 0}
+        }
+    const result = await prisma.cart_items.aggregate({
+        where : {
+            cart_id : cart.id
+        },
+        _sum:{
+            quantity : true
+        },
+    });
+    return  {
+        count: result._sum.quantity ?? 0
+    };
+}
+
 }
