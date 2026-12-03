@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
@@ -9,6 +10,8 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.12.1",
+    "pg": "^8.23.1",
+    "prisma-client": "^0.0.0",
     "zod": "^4.6.7"
   },
   "scripts": {
@@ -25,6 +28,7 @@
     "@types/morgan": "^1.9.10",
     "@types/node": "^26.6.6",
     "prisma": "^7.10.1",
+    "ts-node": "^10.9.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
