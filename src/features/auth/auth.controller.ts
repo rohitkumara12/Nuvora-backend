@@ -30,3 +30,14 @@ export async function setPassword(req: Request, res: Response) {
   res.cookie(ACCESS_TOKEN_COOKIE, token, accessTokenCookieOptions);
   res.json({ message: 'Password berhasil dibuat', data: user });
 }
+
+export async function updateAvatar(req: Request, res: Response) {
+  // req.file dijamin ada oleh middleware uploadImage (required).
+  const user = await authService.updateAvatar(req.user!.id, req.file!);
+  res.json({ message: 'Foto profil berhasil diperbarui', data: user });
+}
+
+export async function removeAvatar(req: Request, res: Response) {
+  const user = await authService.removeAvatar(req.user!.id);
+  res.json({ message: 'Foto profil dihapus', data: user });
+}
