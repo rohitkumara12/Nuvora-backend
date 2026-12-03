@@ -6,14 +6,336 @@ datasource db {
   provider = "postgresql"
 }
 
-// ==================== ENUMS ====================
+model addresses {
+  label          String
+  recipient_name String
+  phone          String
+  address_line   String
+  city_id        Int
+  postal_code    String?
+  latitude       Decimal   @db.Decimal(9, 6)
+  longitude      Decimal   @db.Decimal(9, 6)
+  is_primary     Boolean   @default(false)
+  created_at     DateTime  @default(now())
+  updated_at     DateTime
+  deleted_at     DateTime?
+  id             String    @id @db.Uuid
+  user_id        String    @db.Uuid
+  cities         cities    @relation(fields: [city_id], references: [id])
+  users          users     @relation(fields: [user_id], references: [id])
+  orders         orders[]
+}
 
-enum Role {
-  USER
-  STORE_ADMIN
-  SUPER_ADMIN
+model cart_items {
+  id         Int      @id @default(autoincrement())
+  quantity   Int
+  created_at DateTime @default(now())
+  updated_at DateTime
+  cart_id    String   @db.Uuid
+  product_id String   @db.Uuid
+  carts      carts    @relation(fields: [cart_id], references: [id])
+  products   products @relation(fields: [product_id], references: [id])
 
-  @@map("role")
+  @@unique([cart_id, product_id])
+}
+
+model carts {
+  created_at DateTime     @default(now())
+  updated_at DateTime
+  id         String       @id @db.Uuid
+  user_id    String       @unique @db.Uuid
+  cart_items cart_items[]
+  users      users        @relation(fields: [user_id], references: [id])
+}
+
+model categories {
+  id          Int           @id @default(autoincrement())
+  name        String        @unique
+  slug        String        @unique
+  description String?
+  image_url   String?
+  created_at  DateTime      @default(now())
+  updated_at  DateTime
+  deleted_at  DateTime?
+  order_items order_items[]
+  products    products[]
+}
+
+model cities {
+  id          Int         @id
+  province_id Int
+  name        String
+  type        String
+  postal_code String?
+  addresses   addresses[]
+  provinces   provinces   @relation(fields: [province_id], references: [id])
+  orders      orders[]
+  stores      stores[]
+}
+
+model discounts {
+  name            String
+  type            discount_type
+  value_type      value_type?
+  value           Int?
+  min_purchase    Int?
+  max_discount    Int?
+  buy_qty         Int?
+  free_qty        Int?
+  start_at        DateTime
+  end_at          DateTime
+  is_active       Boolean           @default(true)
+  created_at      DateTime          @default(now())
+  updated_at      DateTime
+  deleted_at      DateTime?
+  id              String            @id @db.Uuid
+  store_id        String            @db.Uuid
+  product_id      String?           @db.Uuid
+  created_by_id   String            @db.Uuid
+  users           users             @relation(fields: [created_by_id], references: [id])
+  products        products?         @relation(fields: [product_id], references: [id])
+  stores          stores            @relation(fields: [store_id], references: [id])
+  order_discounts order_discounts[]
+
+  @@index([store_id, is_active, start_at, end_at])
+}
+
+model oauth_accounts {
+  provider            String
+  provider_account_id String
+  created_at          DateTime @default(now())
+  id                  String   @id @db.Uuid
+  user_id             String   @db.Uuid
+  users               users    @relation(fields: [user_id], references: [id])
+
+  @@unique([provider, provider_account_id])
+}
+
+model order_discounts {
+  id              Int            @id @default(autoincrement())
+  order_item_id   Int?
+  kind            applied_kind
+  name            String
+  amount          Int
+  created_at      DateTime       @default(now())
+  order_id        String         @db.Uuid
+  discount_id     String?        @db.Uuid
+  user_voucher_id String?        @db.Uuid
+  discounts       discounts?     @relation(fields: [discount_id], references: [id])
+  orders          orders         @relation(fields: [order_id], references: [id])
+  order_items     order_items?   @relation(fields: [order_item_id], references: [id])
+  user_vouchers   user_vouchers? @relation(fields: [user_voucher_id], references: [id])
+}
+
+model order_items {
+  id              Int               @id @default(autoincrement())
+  product_name    String
+  category_id     Int
+  quantity        Int
+  free_quantity   Int               @default(0)
+  unit_price      Int
+  discount_amount Int               @default(0)
+  line_total      Int
+  order_id        String            @db.Uuid
+  product_id      String            @db.Uuid
+  order_discounts order_discounts[]
+  categories      categories        @relation(fields: [category_id], references: [id])
+  orders          orders            @relation(fields: [order_id], references: [id])
+  products        products          @relation(fields: [product_id], references: [id])
+}
+
+model order_status_histories {
+  id            Int           @id @default(autoincrement())
+  from_status   order_status?
+  to_status     order_status
+  note          String?
+  created_at    DateTime      @default(now())
+  order_id      String        @db.Uuid
+  changed_by_id String?       @db.Uuid
+  users         users?        @relation(fields: [changed_by_id], references: [id])
+  orders        orders        @relation(fields: [order_id], references: [id])
+}
+
+model orders {
+  order_number                                        String                   @unique
+  recipient_name                                      String
+  phone                                               String
+  address_line                                        String
+  city_id                                             Int
+  latitude                                            Decimal                  @db.Decimal(9, 6)
+  longitude                                           Decimal                  @db.Decimal(9, 6)
+  status                                              order_status             @default(WAITING_PAYMENT)
+  payment_method                                      payment_method
+  courier                                             String
+  courier_service                                     String
+  subtotal                                            Int
+  discount_total                                      Int                      @default(0)
+  shipping_cost                                       Int
+  shipping_discount                                   Int                      @default(0)
+  total                                               Int
+  payment_deadline                                    DateTime
+  paid_at                                             DateTime?
+  shipped_at                                          DateTime?
+  confirmed_at                                        DateTime?
+  cancelled_at                                        DateTime?
+  cancelled_by                                        actor?
+  cancel_reason                                       String?
+  created_at                                          DateTime                 @default(now())
+  updated_at                                          DateTime
+  id                                                  String                   @id @db.Uuid
+  user_id                                             String                   @db.Uuid
+  store_id                                            String                   @db.Uuid
+  address_id                                          String?                  @db.Uuid
+  order_discounts                                     order_discounts[]
+  order_items                                         order_items[]
+  order_status_histories                              order_status_histories[]
+  addresses                                           addresses?               @relation(fields: [address_id], references: [id])
+  cities                                              cities                   @relation(fields: [city_id], references: [id])
+  stores                                              stores                   @relation(fields: [store_id], references: [id])
+  users                                               users                    @relation(fields: [user_id], references: [id])
+  payments                                            payments[]
+  stock_journals                                      stock_journals[]
+  stock_mutations                                     stock_mutations[]
+  user_vouchers_user_vouchers_source_order_idToorders user_vouchers[]          @relation("user_vouchers_source_order_idToorders")
+  user_vouchers_user_vouchers_used_order_idToorders   user_vouchers?           @relation("user_vouchers_used_order_idToorders")
+
+  @@index([store_id, status, created_at])
+  @@index([user_id, created_at])
+}
+
+model payments {
+  method         payment_method
+  amount         Int
+  proof_url      String?
+  gateway_ref    String?
+  status         payment_status @default(PENDING)
+  reviewed_at    DateTime?
+  reject_reason  String?
+  paid_at        DateTime?
+  created_at     DateTime       @default(now())
+  updated_at     DateTime
+  id             String         @id @db.Uuid
+  order_id       String         @db.Uuid
+  reviewed_by_id String?        @db.Uuid
+  orders         orders         @relation(fields: [order_id], references: [id])
+  users          users?         @relation(fields: [reviewed_by_id], references: [id])
+}
+
+model product_images {
+  id         Int      @id @default(autoincrement())
+  url        String
+  sort_order Int      @default(0)
+  created_at DateTime @default(now())
+  product_id String   @db.Uuid
+  products   products @relation(fields: [product_id], references: [id])
+}
+
+model products {
+  category_id     Int
+  name            String            @unique
+  slug            String            @unique
+  description     String
+  price           Int
+  weight_gram     Int
+  is_active       Boolean           @default(true)
+  created_at      DateTime          @default(now())
+  updated_at      DateTime
+  deleted_at      DateTime?
+  id              String            @id @db.Uuid
+  cart_items      cart_items[]
+  discounts       discounts[]
+  order_items     order_items[]
+  product_images  product_images[]
+  categories      categories        @relation(fields: [category_id], references: [id])
+  stock_mutations stock_mutations[]
+  stocks          stocks[]
+  vouchers        vouchers[]
+}
+
+model provinces {
+  id     Int      @id
+  name   String
+  cities cities[]
+}
+
+model stock_journals {
+  id                Int              @id @default(autoincrement())
+  stock_id          Int
+  type              journal_type
+  reason            journal_reason
+  quantity          Int
+  quantity_before   Int
+  quantity_after    Int
+  note              String?
+  created_at        DateTime         @default(now())
+  order_id          String?          @db.Uuid
+  stock_mutation_id String?          @db.Uuid
+  created_by_id     String?          @db.Uuid
+  users             users?           @relation(fields: [created_by_id], references: [id])
+  orders            orders?          @relation(fields: [order_id], references: [id])
+  stocks            stocks           @relation(fields: [stock_id], references: [id])
+  stock_mutations   stock_mutations? @relation(fields: [stock_mutation_id], references: [id])
+
+  @@index([stock_id, created_at])
+}
+
+model stock_mutations {
+  quantity                                     Int
+  status                                       mutation_status  @default(IN_TRANSIT)
+  arrived_at                                   DateTime?
+  created_at                                   DateTime         @default(now())
+  updated_at                                   DateTime
+  id                                           String           @id @db.Uuid
+  from_store_id                                String           @db.Uuid
+  to_store_id                                  String           @db.Uuid
+  product_id                                   String           @db.Uuid
+  order_id                                     String?          @db.Uuid
+  requested_by_id                              String           @db.Uuid
+  stock_journals                               stock_journals[]
+  stores_stock_mutations_from_store_idTostores stores           @relation("stock_mutations_from_store_idTostores", fields: [from_store_id], references: [id])
+  orders                                       orders?          @relation(fields: [order_id], references: [id])
+  products                                     products         @relation(fields: [product_id], references: [id])
+  users                                        users            @relation(fields: [requested_by_id], references: [id])
+  stores_stock_mutations_to_store_idTostores   stores           @relation("stock_mutations_to_store_idTostores", fields: [to_store_id], references: [id])
+}
+
+model stocks {
+  id             Int              @id @default(autoincrement())
+  quantity       Int              @default(0)
+  created_at     DateTime         @default(now())
+  updated_at     DateTime
+  store_id       String           @db.Uuid
+  product_id     String           @db.Uuid
+  stock_journals stock_journals[]
+  products       products         @relation(fields: [product_id], references: [id])
+  stores         stores           @relation(fields: [store_id], references: [id])
+
+  @@unique([store_id, product_id])
+}
+
+model stores {
+  name                                                  String            @unique
+  address_line                                          String
+  city_id                                               Int
+  latitude                                              Decimal           @db.Decimal(9, 6)
+  longitude                                             Decimal           @db.Decimal(9, 6)
+  max_distance_km                                       Int
+  is_main                                               Boolean           @default(false)
+  is_active                                             Boolean           @default(true)
+  created_at                                            DateTime          @default(now())
+  updated_at                                            DateTime
+  deleted_at                                            DateTime?
+  id                                                    String            @id @db.Uuid
+  discounts                                             discounts[]
+  orders                                                orders[]
+  stock_mutations_stock_mutations_from_store_idTostores stock_mutations[] @relation("stock_mutations_from_store_idTostores")
+  stock_mutations_stock_mutations_to_store_idTostores   stock_mutations[] @relation("stock_mutations_to_store_idTostores")
+  stocks                                                stocks[]
+  cities                                                cities            @relation(fields: [city_id], references: [id])
+  users                                                 users[]
+  vouchers                                              vouchers[]
+
+  @@map("stores")
 }
 
 enum TokenType {
@@ -22,17 +344,54 @@ enum TokenType {
   CHANGE_EMAIL
   REFRESH_TOKEN
 
-  @@map("token_type")
+model vouchers {
+  name                 String
+  description          String?
+  scope                voucher_scope
+  value_type           value_type
+  value                Int
+  max_discount         Int?
+  min_purchase         Int?
+  trigger              voucher_trigger
+  trigger_min_purchase Int?
+  trigger_order_count  Int?
+  valid_days           Int
+  is_active            Boolean         @default(true)
+  created_at           DateTime        @default(now())
+  updated_at           DateTime
+  deleted_at           DateTime?
+  id                   String          @id @db.Uuid
+  product_id           String?         @db.Uuid
+  store_id             String?         @db.Uuid
+  created_by_id        String          @db.Uuid
+  user_vouchers        user_vouchers[]
+  users                users           @relation(fields: [created_by_id], references: [id])
+  products             products?       @relation(fields: [product_id], references: [id])
+  stores               stores?         @relation(fields: [store_id], references: [id])
 }
 
-enum JournalType {
-  IN
-  OUT
-
-  @@map("journal_type")
+enum actor {
+  USER
+  ADMIN
+  SYSTEM
 }
 
-enum JournalReason {
+enum applied_kind {
+  DIRECT
+  MIN_PURCHASE
+  BUY_X_GET_Y
+  VOUCHER_PRODUCT
+  VOUCHER_TOTAL
+  VOUCHER_SHIPPING
+}
+
+enum discount_type {
+  DIRECT
+  MIN_PURCHASE
+  BUY_X_GET_Y
+}
+
+enum journal_reason {
   INITIAL
   RESTOCK
   ADJUSTMENT
@@ -40,80 +399,43 @@ enum JournalReason {
   ORDER_CANCEL
   MUTATION_IN
   MUTATION_OUT
-
-  @@map("journal_reason")
 }
 
-enum MutationStatus {
+enum journal_type {
+  IN
+  OUT
+}
+
+enum mutation_status {
   IN_TRANSIT
   ARRIVED
   CANCELLED
-
-  @@map("mutation_status")
 }
 
-enum DiscountType {
-  DIRECT
-  MIN_PURCHASE
-  BUY_X_GET_Y
-
-  @@map("discount_type")
-}
-
-enum ValueType {
-  PERCENTAGE
-  NOMINAL
-
-  @@map("value_type")
-}
-
-enum VoucherScope {
-  PRODUCT
-  ORDER_TOTAL
-  SHIPPING
-
-  @@map("voucher_scope")
-}
-
-enum VoucherTrigger {
-  MANUAL
-  REFERRAL
-  MIN_PURCHASE_REWARD
-  ORDER_COUNT_REWARD
-
-  @@map("voucher_trigger")
-}
-
-enum OrderStatus {
+enum order_status {
   WAITING_PAYMENT
   WAITING_CONFIRMATION
   PROCESSING
   SHIPPED
   CONFIRMED
   CANCELLED
-
-  @@map("order_status")
 }
 
-enum PaymentMethod {
+enum payment_method {
   MANUAL_TRANSFER
   PAYMENT_GATEWAY
-
-  @@map("payment_method")
 }
 
-enum PaymentStatus {
+enum payment_status {
   PENDING
   WAITING_REVIEW
   APPROVED
   REJECTED
   PAID
   EXPIRED
-
-  @@map("payment_status")
 }
 
-enum Actor {
+enum role {
   USER
   ADMIN
   SYSTEM
@@ -272,22 +594,10 @@ model Store {
   @@map("stores")
 }
 
-// ==================== PRODUCTS ====================
-
-model Category {
-  id          Int       @id @default(autoincrement())
-  name        String    @unique
-  slug        String    @unique
-  description String?   @db.Text
-  imageUrl    String?   @map("image_url")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-  deletedAt   DateTime? @map("deleted_at")
-
-  products   Product[]
-  orderItems OrderItem[]
-
-  @@map("categories")
+enum token_type {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+  CHANGE_EMAIL
 }
 
 model Product {
