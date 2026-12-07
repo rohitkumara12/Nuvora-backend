@@ -1,34 +1,22 @@
 import type { Request, Response } from 'express';
-import { z } from 'zod';
-import { Role } from '@prisma/client';
 import * as adminService from './admin.service';
-import { AppError } from '../../errors/appError';
-import { userIdParamSchema } from './admin.schema';
+import type { ListStoresQuery, ListUsersQuery } from './admin.schema';
+
+// Query, params, dan body sudah divalidasi + di-parse oleh middleware `validate` di router.
 
 export async function overview(req: Request, res: Response) {
   const data = await adminService.getOverview(req.user!);
   res.json({ data });
 }
 
-const listUsersQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(10),
-  search: z.string().trim().min(1).optional(),
-  role: z.enum(Role).optional(),
-});
-
 export async function listUsers(req: Request, res: Response) {
-  const parsed = listUsersQuery.safeParse(req.query);
-  if (!parsed.success) {
-    throw AppError.badRequest('Query tidak valid', z.flattenError(parsed.error).fieldErrors);
-  }
-  const result = await adminService.listUsers(parsed.data);
+  const result = await adminService.listUsers(req.query as unknown as ListUsersQuery);
   res.json(result);
 }
 
-export async function listStores(_req: Request, res: Response) {
-  const data = await adminService.listStores();
-  res.json({ data });
+export async function listStores(req: Request, res: Response) {
+  const result = await adminService.listStores(req.query as unknown as ListStoresQuery);
+  res.json(result);
 }
 
 export async function createStoreAdmin(req: Request, res: Response) {
@@ -42,11 +30,8 @@ export async function createStoreAdmin(req: Request, res: Response) {
   });
 }
 
-export async function updateStoreAdmin(req: Request, res: Response) {
-  const params = userIdParamSchema.safeParse(req.params);
-  if (!params.success) throw AppError.badRequest('ID user tidak valid');
-
-  const { user, emailSent } = await adminService.updateStoreAdmin(params.data.id, req.body);
+export async function updateStoreAdmin(req: Request<{ id: string }>, res: Response) {
+  const { user, emailSent } = await adminService.updateStoreAdmin(req.params.id, req.body);
   const message =
     emailSent === null
       ? 'Store admin berhasil diperbarui'
@@ -56,10 +41,7 @@ export async function updateStoreAdmin(req: Request, res: Response) {
   res.json({ message, data: user, emailSent });
 }
 
-export async function resendInvitation(req: Request, res: Response) {
-  const params = userIdParamSchema.safeParse(req.params);
-  if (!params.success) throw AppError.badRequest('ID user tidak valid');
-
-  const data = await adminService.resendInvitation(params.data.id);
+export async function resendInvitation(req: Request<{ id: string }>, res: Response) {
+  const data = await adminService.resendInvitation(req.params.id);
   res.json({ message: `Undangan baru dikirim ke ${data.email}`, data });
 }
