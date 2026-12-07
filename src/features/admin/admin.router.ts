@@ -11,6 +11,8 @@ import {
   updateStoreAdminSchema,
   userIdParamSchema,
 } from './admin.schema';
+import { adminProductsRouter } from '../products/products.router';
+import { adminCategoriesRouter } from '../categories/categories.router';
 
 export const adminRouter = Router();
 
@@ -18,6 +20,12 @@ export const adminRouter = Router();
 adminRouter.use(authenticate, authorize(...ADMIN_ROLES));
 
 adminRouter.get('/overview', adminController.overview);
+
+// Produk: semua admin (store admin read-only, stok hanya tokonya).
+adminRouter.use('/products', adminProductsRouter);
+
+// Kategori: semua admin bisa melihat, hanya super admin yang bisa tambah/ubah/hapus.
+adminRouter.use('/categories', adminCategoriesRouter);
 
 // Manage User Data: hanya super admin.
 const superOnly = authorize(Role.SUPER_ADMIN);

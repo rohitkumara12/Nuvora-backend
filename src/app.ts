@@ -7,6 +7,8 @@ import { env, isProduction } from './config/env';
 import { authRouter } from './features/auth/auth.router';
 import { adminRouter } from './features/admin/admin.router';
 import { storesRouter } from './features/stores/stores.router';
+import { productsRouter } from './features/products/products.router';
+import { categoriesRouter } from './features/categories/categories.router';
 import { cartRouter } from './features/cart/cart.router';
 import { orderRouter } from './features/order/order.router';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
@@ -30,6 +32,8 @@ app.use(LOCAL_UPLOAD_ROUTE, express.static(LOCAL_UPLOAD_DIR, { fallthrough: true
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/stores', storesRouter);
+app.use('/api/products', productsRouter);
+app.use('/api/categories', categoriesRouter);
 app.use('/api/cart', cartRouter);
 app.use('/api/orders', orderRouter);
 

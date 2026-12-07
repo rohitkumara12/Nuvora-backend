@@ -66,14 +66,25 @@ function toAdminUser({ tokens, ...user }: AdminUserRow) {
   };
 }
 
+function userOrderBy({ sortBy, order }: ListUsersQuery): Prisma.UserOrderByWithRelationInput[] {
+  // Nama boleh kosong: taruh di akhir apa pun urutannya.
+  const primary: Prisma.UserOrderByWithRelationInput =
+    sortBy === 'name' ? { name: { sort: order, nulls: 'last' } } : { [sortBy]: order };
+  // Urutan kedua yang unik supaya pagination stabil (tidak ada data dobel/hilang antar halaman).
+  return [primary, { id: order }];
+}
+
 export async function listUsers(params: ListUsersQuery) {
   const where: Prisma.UserWhereInput = {
     deletedAt: null,
     ...(params.role && { role: params.role }),
+    ...(params.status && { isVerified: params.status === 'verified' }),
+    ...(params.storeId && { storeId: params.storeId }),
     ...(params.search && {
       OR: [
         { email: { contains: params.search, mode: 'insensitive' } },
         { name: { contains: params.search, mode: 'insensitive' } },
+        { store: { name: { contains: params.search, mode: 'insensitive' } } },
       ],
     }),
   };
@@ -82,7 +93,7 @@ export async function listUsers(params: ListUsersQuery) {
     prisma.user.findMany({
       where,
       select: adminUserSelect,
-      orderBy: { createdAt: 'desc' },
+      orderBy: userOrderBy(params),
       ...toPrismaPage(params),
     }),
     prisma.user.count({ where }),
