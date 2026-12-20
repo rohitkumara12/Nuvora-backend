@@ -42,9 +42,6 @@ export const listUsersQuerySchema = paginationQuerySchema.extend({
   order: z.enum(['asc', 'desc'], { error: 'order harus asc atau desc' }).default('desc'),
 });
 
-export const listStoresQuerySchema = paginationQuerySchema.extend({ search });
-
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
-export type ListStoresQuery = z.infer<typeof listStoresQuerySchema>;
 export type CreateStoreAdminInput = z.infer<typeof createStoreAdminSchema>;
 export type UpdateStoreAdminInput = z.infer<typeof updateStoreAdminSchema>;

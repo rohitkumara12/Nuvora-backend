@@ -6,13 +6,15 @@ import { authorize, ADMIN_ROLES } from '../../middlewares/authorize';
 import { validate } from '../../middlewares/validate';
 import {
   createStoreAdminSchema,
-  listStoresQuerySchema,
   listUsersQuerySchema,
   updateStoreAdminSchema,
   userIdParamSchema,
 } from './admin.schema';
 import { adminProductsRouter } from '../products/products.router';
 import { adminCategoriesRouter } from '../categories/categories.router';
+import { adminStoresRouter } from '../stores/stores.router';
+import { adminInventoryRouter } from '../stocks/stocks.router';
+import { adminDiscountsRouter } from '../discounts/discounts.router';
 
 export const adminRouter = Router();
 
@@ -26,6 +28,15 @@ adminRouter.use('/products', adminProductsRouter);
 
 // Kategori: semua admin bisa melihat, hanya super admin yang bisa tambah/ubah/hapus.
 adminRouter.use('/categories', adminCategoriesRouter);
+
+// Toko: hanya super admin (dicek di adminStoresRouter).
+adminRouter.use('/stores', adminStoresRouter);
+
+// Inventori: semua admin; store admin hanya tokonya sendiri (dicek di service).
+adminRouter.use('/inventory', adminInventoryRouter);
+
+// Diskon: semua admin; store admin hanya tokonya sendiri (dicek di service).
+adminRouter.use('/discounts', adminDiscountsRouter);
 
 // Manage User Data: hanya super admin.
 const superOnly = authorize(Role.SUPER_ADMIN);
@@ -44,5 +55,3 @@ adminRouter.post(
   validate({ params: userIdParamSchema }),
   adminController.resendInvitation,
 );
-
-adminRouter.get('/stores', superOnly, validate({ query: listStoresQuerySchema }), adminController.listStores);

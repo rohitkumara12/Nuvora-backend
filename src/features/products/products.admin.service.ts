@@ -11,8 +11,6 @@ import type { AdminListProductsQuery, CreateProductInput, UpdateProductInput } f
 
 type Actor = { role: Role; storeId: string | null };
 
-const RECENT_JOURNAL_LIMIT = 10;
-
 /** Toko yang boleh dilihat: super admin semua toko, store admin hanya tokonya. */
 function storeWhere(actor: Actor): Prisma.StoreWhereInput {
   const { storeId } = storeScope(actor);
@@ -67,7 +65,8 @@ export async function listProducts(actor: Actor, params: AdminListProductsQuery)
   return paginated(items, params, total);
 }
 
-// FEATURE 1 - SPRINT 2: Admin Product Detail + stok per toko + riwayat stok terakhir
+// FEATURE 1 - SPRINT 2: Admin Product Detail + stok per toko
+// Riwayat stok (jurnal) ada di halaman inventori: GET /admin/inventory/journals.
 export async function getProductDetail(actor: Actor, slugOrId: string) {
   const isUuid = z.uuid().safeParse(slugOrId).success;
 
@@ -91,7 +90,7 @@ export async function getProductDetail(actor: Actor, slugOrId: string) {
 
   const scopedStores = storeWhere(actor);
 
-  const [stores, stocks, recentJournals] = await Promise.all([
+  const [stores, stocks] = await Promise.all([
     prisma.store.findMany({
       where: scopedStores,
       select: { id: true, name: true, isMain: true, isActive: true, city: { select: { name: true } } },
@@ -100,23 +99,6 @@ export async function getProductDetail(actor: Actor, slugOrId: string) {
     prisma.stock.findMany({
       where: { productId: product.id, store: scopedStores },
       select: { storeId: true, quantity: true, updatedAt: true },
-    }),
-    prisma.stockJournal.findMany({
-      where: { stock: { productId: product.id, store: scopedStores } },
-      select: {
-        id: true,
-        type: true,
-        reason: true,
-        quantity: true,
-        quantityBefore: true,
-        quantityAfter: true,
-        note: true,
-        createdAt: true,
-        stock: { select: { store: { select: { id: true, name: true } } } },
-        createdBy: { select: { name: true, email: true } },
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: RECENT_JOURNAL_LIMIT,
     }),
   ]);
 
@@ -135,11 +117,6 @@ export async function getProductDetail(actor: Actor, slugOrId: string) {
     ...product,
     totalStock: storeStocks.reduce((sum, s) => sum + s.stock, 0),
     stocks: storeStocks,
-    recentJournals: recentJournals.map(({ stock, createdBy, ...journal }) => ({
-      ...journal,
-      store: stock.store,
-      createdBy: createdBy ? (createdBy.name ?? createdBy.email) : null,
-    })),
   };
 }
 
