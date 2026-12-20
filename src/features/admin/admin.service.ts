@@ -3,7 +3,7 @@ import { Role, OrderStatus, Prisma, TokenType } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/appError';
 import { createInvitation, sendInvitationEmail } from '../auth/invitation.service';
-import type { CreateStoreAdminInput, ListStoresQuery, ListUsersQuery, UpdateStoreAdminInput } from './admin.schema';
+import type { CreateStoreAdminInput, ListUsersQuery, UpdateStoreAdminInput } from './admin.schema';
 import { paginated, toPrismaPage } from '../../utils/pagination';
 
 type Actor = { role: Role; storeId: string | null };
@@ -45,7 +45,7 @@ const adminUserSelect = {
   role: true,
   isVerified: true,
   createdAt: true,
-  store: { select: { id: true, name: true } },
+  store: { select: { id: true, name: true, isActive: true } },
   // Undangan aktivasi yang masih menunggu (untuk akun yang belum membuat password).
   tokens: {
     where: { type: TokenType.VERIFY_EMAIL, usedAt: null },
@@ -104,28 +104,16 @@ export async function listUsers(params: ListUsersQuery) {
 
 // ==================== STORE ADMIN MANAGEMENT (super admin) ====================
 
-export async function listStores(params: ListStoresQuery) {
-  const where: Prisma.StoreWhereInput = {
-    deletedAt: null,
-    ...(params.search && { name: { contains: params.search, mode: 'insensitive' } }),
-  };
-
-  const [items, total] = await Promise.all([
-    prisma.store.findMany({
-      where,
-      select: { id: true, name: true, isMain: true, isActive: true },
-      orderBy: [{ isMain: 'desc' }, { name: 'asc' }],
-      ...toPrismaPage(params),
-    }),
-    prisma.store.count({ where }),
-  ]);
-
-  return paginated(items, params, total);
-}
-
-async function assertStoreExists(storeId: string) {
-  const store = await prisma.store.findFirst({ where: { id: storeId, deletedAt: null }, select: { id: true } });
-  if (!store) throw AppError.badRequest('Toko tidak ditemukan', { storeId: ['Toko tidak ditemukan'] });
+/** Store admin hanya boleh ditugaskan ke toko yang aktif dan belum dihapus. */
+async function assertStoreAssignable(storeId: string) {
+  const store = await prisma.store.findFirst({
+    where: { id: storeId, deletedAt: null, isActive: true },
+    select: { id: true },
+  });
+  if (!store) {
+    const message = 'Toko tidak ditemukan atau tidak aktif';
+    throw AppError.badRequest(message, { storeId: [message] });
+  }
 }
 
 /**
@@ -159,7 +147,7 @@ function generateReferralCode() {
 }
 
 export async function createStoreAdmin(input: CreateStoreAdminInput) {
-  await Promise.all([assertStoreExists(input.storeId), assertEmailAvailable(input.email)]);
+  await Promise.all([assertStoreAssignable(input.storeId), assertEmailAvailable(input.email)]);
 
   try {
     const { user, invite } = await prisma.$transaction(async (tx) => {
@@ -196,7 +184,7 @@ export async function updateStoreAdmin(userId: string, input: UpdateStoreAdminIn
   if (!target) throw AppError.notFound('Store admin tidak ditemukan');
 
   await Promise.all([
-    input.storeId !== undefined ? assertStoreExists(input.storeId) : null,
+    input.storeId !== undefined ? assertStoreAssignable(input.storeId) : null,
     input.email !== undefined ? assertEmailAvailable(input.email, userId) : null,
   ]);
 

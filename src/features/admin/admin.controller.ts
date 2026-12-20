@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import * as adminService from './admin.service';
-import type { ListStoresQuery, ListUsersQuery } from './admin.schema';
+import type { ListUsersQuery } from './admin.schema';
 
 // Query, params, dan body sudah divalidasi + di-parse oleh middleware `validate` di router.
 
@@ -11,11 +11,6 @@ export async function overview(req: Request, res: Response) {
 
 export async function listUsers(req: Request, res: Response) {
   const result = await adminService.listUsers(req.query as unknown as ListUsersQuery);
-  res.json(result);
-}
-
-export async function listStores(req: Request, res: Response) {
-  const result = await adminService.listStores(req.query as unknown as ListStoresQuery);
   res.json(result);
 }
 
