@@ -1,11 +1,10 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { toPrismaPage } from '../../utils/pagination';
+import { nameFilter, sortDirection, type ReportRange } from './report.query';
 import type { SalesBreakdownQuery } from './sales.schema';
 
 // FEATURE 2 - SPRINT 5: SQL laporan penjualan. COUNT/SUM PostgreSQL kembali sebagai bigint.
-
-export type SalesRange = { start: Date; end: Date; storeId?: string };
 
 export type MonthRow = {
   month: number;
@@ -28,31 +27,22 @@ export type CategoryRow = BreakdownRow & { id: number };
 export type ProductRow = BreakdownRow & { id: string; categoryName: string };
 
 /** Hanya pesanan selesai, dikelompokkan menurut waktu konfirmasi. */
-function confirmedOrders({ start, end, storeId }: SalesRange) {
+function confirmedOrders({ start, end, storeId }: ReportRange) {
   return Prisma.sql`o.status = 'CONFIRMED'::order_status
     AND o.confirmed_at >= ${start}::timestamp AND o.confirmed_at < ${end}::timestamp
     ${storeId ? Prisma.sql`AND o.store_id = ${storeId}::uuid` : Prisma.empty}`;
 }
 
-/** `%`, `_`, dan `\` di input dicari apa adanya. */
-export function likePattern(search: string) {
-  return `%${search.replace(/[\\%_]/g, '\\$&')}%`;
-}
-
-function nameFilter(column: Prisma.Sql, search?: string) {
-  return search ? Prisma.sql`AND ${column} ILIKE ${likePattern(search)}` : Prisma.empty;
-}
-
 /** Kolom dan arah dari daftar tetap, bukan dari input mentah. */
 function breakdownOrder(name: Prisma.Sql, { sortBy, order }: SalesBreakdownQuery) {
   const column = { revenue: Prisma.sql`revenue`, quantity: Prisma.sql`quantity`, name }[sortBy];
-  return Prisma.sql`${column} ${order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`}`;
+  return Prisma.sql`${column} ${sortDirection(order)}`;
 }
 
 const itemTotals = Prisma.sql`COUNT(DISTINCT o.id) AS "orderCount", SUM(i.quantity) AS quantity,
   SUM(i.free_quantity) AS "freeQuantity", SUM(i.discount_amount) AS discount, SUM(i.line_total) AS revenue`;
 
-export function queryMonthlySales(range: SalesRange) {
+export function queryMonthlySales(range: ReportRange) {
   return prisma.$queryRaw<MonthRow[]>`
     SELECT EXTRACT(MONTH FROM o.confirmed_at + INTERVAL '7 hours')::int AS month,
       COUNT(*) AS "orderCount", SUM(o.subtotal) AS "grossSales", SUM(o.discount_total) AS "discountTotal",
@@ -61,7 +51,7 @@ export function queryMonthlySales(range: SalesRange) {
 }
 
 /** Kategori saat dibeli (disalin ke order_items), bukan kategori produk sekarang. */
-export async function queryCategorySales(range: SalesRange, query: SalesBreakdownQuery) {
+export async function queryCategorySales(range: ReportRange, query: SalesBreakdownQuery) {
   const { skip, take } = toPrismaPage(query);
   const name = Prisma.sql`c.name`;
   const from = Prisma.sql`FROM order_items i JOIN orders o ON o.id = i.order_id
@@ -75,7 +65,7 @@ export async function queryCategorySales(range: SalesRange, query: SalesBreakdow
   return { rows, total: Number(count.total) };
 }
 
-export async function queryProductSales(range: SalesRange, query: SalesBreakdownQuery) {
+export async function queryProductSales(range: ReportRange, query: SalesBreakdownQuery) {
   const { skip, take } = toPrismaPage(query);
   const name = Prisma.sql`p.name`;
   const from = Prisma.sql`FROM order_items i JOIN orders o ON o.id = i.order_id

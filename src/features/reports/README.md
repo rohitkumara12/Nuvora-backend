@@ -1,6 +1,6 @@
-# Laporan penjualan (admin)
+# Laporan admin
 
-`/api/admin/reports/sales`. Hanya pesanan `CONFIRMED`, dikelompokkan menurut `confirmedAt` dalam bulan kalender WIB.
+Scope toko dan bulan (kalender WIB) sama untuk semua laporan: `report-scope.ts`, `report-period.ts`.
 
 ## Scope toko
 
@@ -10,7 +10,11 @@
 | Store admin | Hanya tokonya; `?storeId=` toko lain → 403 |
 | Store admin tanpa toko | 403 |
 
-## Endpoint
+## Laporan penjualan
+
+`/api/admin/reports/sales`. Hanya pesanan `CONFIRMED`, dikelompokkan menurut `confirmedAt` dalam bulan kalender WIB.
+
+### Endpoint
 
 | Method | Path | Query | Sukses |
 |---|---|---|---|
@@ -20,7 +24,7 @@
 
 `sortBy`: `revenue` (default), `quantity`, `name`. `store: null` = semua toko.
 
-## Angka
+### Angka
 
 | Bulanan | Rumus |
 |---|---|
@@ -38,3 +42,36 @@
 
 Jumlah `revenue` bisa **lebih besar** dari `netSales`, karena MIN_PURCHASE dan voucher memotong tingkat pesanan dan
 tidak dibagi ke item. Laporan kategori memakai kategori saat dibeli; `categoryName` di laporan produk adalah kategori sekarang.
+
+## Laporan stok
+
+`/api/admin/reports/stock`. Dihitung dari `stock_journals`.
+
+| Method | Path | Query | Sukses |
+|---|---|---|---|
+| GET | `/` | `month=YYYY-MM` (default bulan ini), `storeId`, `search`, `sortBy`, `order`, `page`, `limit` | 200 `{items, meta, store, totals}` |
+| GET | `/:productId` | `month`, `storeId`, `type` (`IN`/`OUT`), `order` (default `desc`), `page`, `limit` | 200 `{items, meta, product, store, summary}`; produk tidak ada → 404 |
+
+`sortBy`: `name` (default, `asc`), `openingStock`, `totalIn`, `totalOut`, `closingStock`.
+
+| Angka | Rumus |
+|---|---|
+| `openingStock` | Σ jurnal sebelum awal bulan (`IN` +, `OUT` -) |
+| `totalIn`, `totalOut` | Σ `quantity` jurnal di bulan itu |
+| `closingStock` | `openingStock + totalIn - totalOut` |
+
+- Berbeda dari Inventori, super admin boleh tanpa `storeId`: angka dijumlahkan dari semua toko.
+- Ringkasan memuat semua produk. Produk terhapus hanya muncul bila stoknya bergerak di bulan itu.
+- Toko terhapus tidak ikut, termasuk di bulan lama, supaya stok akhir sama dengan Inventori.
+- `totals` mengikuti filter `search`. `summary` tidak terpengaruh filter `type`.
+- `quantityBefore` / `quantityAfter` di riwayat adalah stok toko itu, bukan gabungan semua toko.
+
+## Data uji penjualan
+
+```bash
+npm run seed:orders             # buat / buat ulang
+npm run seed:orders -- --reset  # hapus
+```
+
+Pesanan `CONFIRMED` untuk bulan berjalan dan 2 bulan sebelumnya di semua toko aktif. Semuanya bernomor `SEED-*` dan
+milik `pembeli.laporan@nuvora.dev` (tidak bisa login). Stok, jurnal, dan voucher tidak berubah.
