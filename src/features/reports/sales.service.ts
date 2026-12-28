@@ -1,46 +1,10 @@
-import { Role } from '@prisma/client';
-import { prisma } from '../../lib/prisma';
-import { AppError } from '../../errors/appError';
 import { paginated } from '../../utils/pagination';
 import { wibMonthStart } from './report-period';
-import {
-  type MonthRow,
-  type SalesRange,
-  queryCategorySales,
-  queryMonthlySales,
-  queryProductSales,
-} from './sales.query';
+import { monthRange, resolveReportStore, toNumbers, type ReportActor } from './report-scope';
+import { type MonthRow, queryCategorySales, queryMonthlySales, queryProductSales } from './sales.query';
 import type { MonthlySalesQuery, SalesBreakdownQuery } from './sales.schema';
 
 // FEATURE 2 - SPRINT 5: Laporan penjualan (hanya pesanan CONFIRMED)
-// Super admin: semua toko, bisa difilter per toko. Store admin: hanya tokonya.
-
-type Actor = { role: Role; storeId: string | null };
-
-const NO_STORE = 'Akun Anda belum ditugaskan ke toko';
-const OTHER_STORE = 'Anda hanya dapat melihat laporan toko Anda';
-
-/** Toko yang dilaporkan. `undefined` = semua toko (hanya super admin). */
-export function scopeReportStore(actor: Actor, requested?: string): string | undefined {
-  if (actor.role === Role.SUPER_ADMIN) return requested;
-  if (!actor.storeId) throw AppError.forbidden(NO_STORE);
-  if (requested && requested !== actor.storeId) throw AppError.forbidden(OTHER_STORE);
-  return actor.storeId;
-}
-
-async function resolveReportStore(actor: Actor, requested?: string) {
-  const id = scopeReportStore(actor, requested);
-  if (!id) return null;
-  const store = await prisma.store.findFirst({ where: { id, deletedAt: null }, select: { id: true, name: true } });
-  if (!store) throw AppError.notFound('Toko tidak ditemukan');
-  return store;
-}
-
-/** bigint → number. JSON tidak mendukung bigint. */
-export function toNumbers<T extends object>(row: T) {
-  const entries = Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint' ? Number(value) : value]);
-  return Object.fromEntries(entries) as { [K in keyof T]: T[K] extends bigint ? number : T[K] };
-}
 
 const EMPTY_MONTH = { orderCount: 0, grossSales: 0, discountTotal: 0, netSales: 0, shippingTotal: 0, total: 0 };
 export type SalesTotals = typeof EMPTY_MONTH;
@@ -64,7 +28,7 @@ export function sumMonths(months: SalesTotals[]): SalesTotals {
 }
 
 // FEATURE 2 - SPRINT 5: Penjualan per bulan dalam satu tahun
-export async function getMonthlySales(actor: Actor, { year, storeId }: MonthlySalesQuery) {
+export async function getMonthlySales(actor: ReportActor, { year, storeId }: MonthlySalesQuery) {
   const store = await resolveReportStore(actor, storeId);
   const rows = await queryMonthlySales({
     start: wibMonthStart(year, 1),
@@ -75,23 +39,19 @@ export async function getMonthlySales(actor: Actor, { year, storeId }: MonthlySa
   return { year, store, months, totals: sumMonths(months) };
 }
 
-async function monthRange(actor: Actor, { month, storeId }: SalesBreakdownQuery): Promise<SalesRange> {
+async function breakdownRange(actor: ReportActor, { month, storeId }: SalesBreakdownQuery) {
   const store = await resolveReportStore(actor, storeId);
-  return {
-    start: wibMonthStart(month.year, month.month),
-    end: wibMonthStart(month.year, month.month + 1),
-    storeId: store?.id,
-  };
+  return monthRange(month, store?.id);
 }
 
 // FEATURE 2 - SPRINT 5: Penjualan satu bulan per kategori
-export async function getCategorySales(actor: Actor, query: SalesBreakdownQuery) {
-  const { rows, total } = await queryCategorySales(await monthRange(actor, query), query);
+export async function getCategorySales(actor: ReportActor, query: SalesBreakdownQuery) {
+  const { rows, total } = await queryCategorySales(await breakdownRange(actor, query), query);
   return paginated(rows.map(toNumbers), query, total);
 }
 
 // FEATURE 2 - SPRINT 5: Penjualan satu bulan per produk
-export async function getProductSales(actor: Actor, query: SalesBreakdownQuery) {
-  const { rows, total } = await queryProductSales(await monthRange(actor, query), query);
+export async function getProductSales(actor: ReportActor, query: SalesBreakdownQuery) {
+  const { rows, total } = await queryProductSales(await breakdownRange(actor, query), query);
   return paginated(rows.map(toNumbers), query, total);
 }

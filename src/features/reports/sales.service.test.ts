@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { Role } from '@prisma/client';
 import { AppError } from '../../errors/appError';
 import { currentWibMonth, wibMonthStart } from './report-period';
-import { likePattern } from './sales.query';
+import { scopeReportStore, toNumbers } from './report-scope';
+import { likePattern } from './report.query';
 import { monthlySalesQuerySchema, salesBreakdownQuerySchema } from './sales.schema';
-import { fillMonths, scopeReportStore, sumMonths, toNumbers } from './sales.service';
+import { fillMonths, sumMonths } from './sales.service';
 
 const isForbidden = (err: unknown) => err instanceof AppError && err.status === 403;
 

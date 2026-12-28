@@ -21,7 +21,7 @@ type Tx = Prisma.TransactionClient;
 
 const storeSelect = { id: true, name: true, isMain: true, isActive: true } satisfies Prisma.StoreSelect;
 
-const journalSelect = {
+export const journalSelect = {
   id: true,
   type: true,
   reason: true,
@@ -36,7 +36,7 @@ const journalSelect = {
 
 const journalOrder: Prisma.StockJournalOrderByWithRelationInput[] = [{ createdAt: 'desc' }, { id: 'desc' }];
 
-function toJournalEntry({ createdBy, ...journal }: Prisma.StockJournalGetPayload<{ select: typeof journalSelect }>) {
+export function toJournalEntry({ createdBy, ...journal }: Prisma.StockJournalGetPayload<{ select: typeof journalSelect }>) {
   return { ...journal, createdBy: createdBy ? (createdBy.name ?? createdBy.email) : null };
 }
 
