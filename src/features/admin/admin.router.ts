@@ -15,6 +15,7 @@ import { adminCategoriesRouter } from '../categories/categories.router';
 import { adminStoresRouter } from '../stores/stores.router';
 import { adminInventoryRouter } from '../stocks/stocks.router';
 import { adminDiscountsRouter } from '../discounts/discounts.router';
+import { adminVouchersRouter } from '../vouchers/vouchers.router';
 
 export const adminRouter = Router();
 
@@ -37,6 +38,9 @@ adminRouter.use('/inventory', adminInventoryRouter);
 
 // Diskon: semua admin; store admin hanya tokonya sendiri (dicek di service).
 adminRouter.use('/discounts', adminDiscountsRouter);
+
+// Voucher: semua admin; store admin hanya voucher tokonya (dicek di service).
+adminRouter.use('/vouchers', adminVouchersRouter);
 
 // Manage User Data: hanya super admin.
 const superOnly = authorize(Role.SUPER_ADMIN);

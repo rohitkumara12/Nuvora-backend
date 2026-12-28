@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { authenticate } from '../../middlewares/authenticate';
 import { validate } from '../../middlewares/validate';
 import {
   adminCreateDiscount,
@@ -6,8 +7,10 @@ import {
   adminGetDiscount,
   adminListDiscounts,
   adminUpdateDiscount,
+  applyDiscounts,
 } from './discounts.controller';
 import {
+  applyDiscountsSchema,
   createDiscountSchema,
   discountIdParamSchema,
   listDiscountsQuerySchema,
@@ -28,3 +31,10 @@ adminDiscountsRouter.patch(
   adminUpdateDiscount,
 );
 adminDiscountsRouter.delete('/:id', validate({ params: discountIdParamSchema }), adminDeleteDiscount);
+
+// Dipasang di bawah /api/discounts. Semua user yang login (pembeli maupun admin).
+export const checkoutDiscountsRouter = Router();
+checkoutDiscountsRouter.use(authenticate);
+
+// FEATURE 2 - SPRINT 4: Pratinjau diskon checkout
+checkoutDiscountsRouter.post('/apply', validate({ body: applyDiscountsSchema }), applyDiscounts);

@@ -187,6 +187,40 @@ export const listDiscountsQuerySchema = paginationQuerySchema.extend({
   status: z.preprocess(emptyToUndefined, z.enum(DISCOUNT_STATUSES, { error: 'Status tidak valid' }).optional()),
 });
 
+// FEATURE 2 - SPRINT 4: Pratinjau diskon checkout (POST /api/discounts/apply)
+export const CHECKOUT_ITEMS_MAX = 50;
+/** Sama dengan batas jumlah di cart.schema.ts. */
+export const CHECKOUT_QTY_MAX = 125;
+
+export const applyDiscountsSchema = z.object({
+  storeId: z.uuid('ID toko tidak valid'),
+  items: z
+    .array(
+      z.object({
+        productId: z.uuid('Produk tidak valid'),
+        quantity: z
+          .number({ error: 'Jumlah wajib diisi dan berupa angka' })
+          .int('Jumlah harus bilangan bulat')
+          .min(1, 'Jumlah minimal 1')
+          .max(CHECKOUT_QTY_MAX, `Jumlah maksimal ${CHECKOUT_QTY_MAX}`),
+      }),
+      { error: 'Daftar produk wajib diisi' },
+    )
+    .min(1, 'Keranjang kosong')
+    .max(CHECKOUT_ITEMS_MAX, `Maksimal ${CHECKOUT_ITEMS_MAX} produk`)
+    .refine((items) => new Set(items.map((i) => i.productId)).size === items.length, {
+      message: 'Produk di keranjang tidak boleh duplikat',
+    }),
+  shippingCost: z
+    .number({ error: 'Ongkos kirim harus berupa angka' })
+    .int('Ongkos kirim harus bilangan bulat')
+    .min(0, 'Ongkos kirim minimal 0')
+    .max(DISCOUNT_NOMINAL_MAX, 'Ongkos kirim terlalu besar')
+    .default(0),
+  /** Voucher milik pembeli (UserVoucher.id), opsional. */
+  userVoucherId: z.uuid('Voucher tidak valid').optional(),
+});
+
 export const discountIdParamSchema = z.object({ id: z.uuid('ID diskon tidak valid') });
 
 export type DiscountRules = z.infer<typeof discountRulesSchema>;
@@ -194,3 +228,4 @@ export type CreateDiscountInput = z.infer<typeof createDiscountSchema>;
 export type UpdateDiscountInput = z.infer<typeof updateDiscountSchema>;
 export type ListDiscountsQuery = z.infer<typeof listDiscountsQuerySchema>;
 export type DiscountIdParam = z.infer<typeof discountIdParamSchema>;
+export type ApplyDiscountsInput = z.infer<typeof applyDiscountsSchema>;
