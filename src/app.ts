@@ -12,6 +12,7 @@ import { categoriesRouter } from './features/categories/categories.router';
 import { cartRouter } from './features/cart/cart.router';
 import { orderRouter } from './features/order/order.router';
 import { checkoutDiscountsRouter } from './features/discounts/discounts.router';
+import { userVouchersRouter } from './features/vouchers/vouchers.router';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
 import { LOCAL_UPLOAD_DIR, LOCAL_UPLOAD_ROUTE } from './lib/storage';
 
@@ -38,6 +39,7 @@ app.use('/api/categories', categoriesRouter);
 app.use('/api/cart', cartRouter);
 app.use('/api/orders', orderRouter);
 app.use('/api/discounts', checkoutDiscountsRouter);
+app.use('/api/vouchers', userVouchersRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

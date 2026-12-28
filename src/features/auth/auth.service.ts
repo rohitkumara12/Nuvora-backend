@@ -14,6 +14,7 @@ const publicUserSelect = {
   avatarUrl: true,
   role: true,
   isVerified: true,
+  referralCode: true,
   store: { select: { id: true, name: true } },
 } as const;
 
