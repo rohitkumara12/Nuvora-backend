@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import * as discounts from './discounts.admin.service';
+import * as checkout from './discounts.checkout.service';
 import type {
+  ApplyDiscountsInput,
   CreateDiscountInput,
   DiscountIdParam,
   ListDiscountsQuery,
@@ -39,4 +41,15 @@ export async function adminDeleteDiscount(req: Request, res: Response) {
   const { id } = req.params as DiscountIdParam;
   const data = await discounts.deleteDiscount(req.user!, id);
   res.json({ message: `Diskon "${data.name}" berhasil dihapus`, data });
+}
+
+// ==================== CHECKOUT (user login) ====================
+
+// FEATURE 2 - SPRINT 4: Pratinjau diskon checkout. Tidak mengikat; pembuatan order menghitung ulang.
+export async function applyDiscounts(req: Request, res: Response) {
+  const { products: _products, ...data } = await checkout.calculateOrderDiscounts({
+    ...(req.body as ApplyDiscountsInput),
+    userId: req.user!.id,
+  });
+  res.json({ data });
 }

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/appError';
 import { buildMeta, toPrismaPage } from '../../utils/pagination';
+import { getActiveProductDiscounts } from '../discounts/discounts.checkout.service';
+import { toProductDiscountSummary } from '../discounts/discount-engine';
 import type { ListProductsQuery } from './products.schema';
 
 const productDetailSelect = {
@@ -115,15 +117,26 @@ export class ProductsService {
       prisma.product.count({ where }),
     ]);
 
-    const stocks = await prisma.stock.findMany({
-      where: { storeId: store.id, productId: { in: products.map((p) => p.id) } },
-      select: { productId: true, quantity: true },
-    });
+    const productIds = products.map((p) => p.id);
+    const [stocks, discounts] = await Promise.all([
+      prisma.stock.findMany({
+        where: { storeId: store.id, productId: { in: productIds } },
+        select: { productId: true, quantity: true },
+      }),
+      // FEATURE 2 - SPRINT 4: diskon produk aktif di toko terpilih
+      getActiveProductDiscounts(store.id, productIds),
+    ]);
     const quantityByProduct = new Map(stocks.map((s) => [s.productId, s.quantity]));
 
     const items = products.map(({ images, ...product }) => {
       const quantity = quantityByProduct.get(product.id) ?? 0;
-      return { ...product, imageUrl: images[0]?.url ?? null, stock: quantity, isAvailable: quantity > 0 };
+      return {
+        ...product,
+        imageUrl: images[0]?.url ?? null,
+        stock: quantity,
+        isAvailable: quantity > 0,
+        discount: toProductDiscountSummary(product.price, discounts.get(product.id)),
+      };
     });
 
     return { store, items, meta: buildMeta(params, total) };
@@ -136,10 +149,14 @@ export class ProductsService {
       this.findStore(storeId),
     ]);
 
-    const stock = await prisma.stock.findUnique({
-      where: { storeId_productId: { storeId: store.id, productId: product.id } },
-      select: { quantity: true },
-    });
+    const [stock, discounts] = await Promise.all([
+      prisma.stock.findUnique({
+        where: { storeId_productId: { storeId: store.id, productId: product.id } },
+        select: { quantity: true },
+      }),
+      // FEATURE 2 - SPRINT 4: diskon produk aktif di toko terpilih
+      getActiveProductDiscounts(store.id, [product.id]),
+    ]);
 
     // Produk yang belum punya baris stok di toko ini dianggap stok 0.
     const quantity = stock?.quantity ?? 0;
@@ -149,6 +166,7 @@ export class ProductsService {
       store,
       stock: quantity,
       isAvailable: quantity > 0,
+      discount: toProductDiscountSummary(product.price, discounts.get(product.id)),
     };
   }
 

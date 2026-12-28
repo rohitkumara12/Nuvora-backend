@@ -439,6 +439,7 @@ model Voucher {
   triggerMinPurchase Int?           @map("trigger_min_purchase")
   triggerOrderCount  Int?           @map("trigger_order_count")
   validDays          Int            @map("valid_days")
+  expiresAt          DateTime?      @map("expires_at")
   isActive           Boolean        @default(true) @map("is_active")
   createdById        String         @map("created_by_id") @db.Uuid
   createdAt          DateTime       @default(now()) @map("created_at")
