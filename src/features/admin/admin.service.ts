@@ -1,10 +1,10 @@
-import { randomBytes } from 'node:crypto';
 import { Role, OrderStatus, Prisma, TokenType } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/appError';
 import { createInvitation, sendInvitationEmail } from '../auth/invitation.service';
 import type { CreateStoreAdminInput, ListUsersQuery, UpdateStoreAdminInput } from './admin.schema';
 import { paginated, toPrismaPage } from '../../utils/pagination';
+import { generateReferralCode } from '../../utils/referral-code';
 
 type Actor = { role: Role; storeId: string | null };
 
@@ -140,10 +140,6 @@ async function assertEmailAvailable(email: string, exceptUserId?: string) {
 
 function isUniqueViolation(error: unknown) {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-}
-
-function generateReferralCode() {
-  return randomBytes(5).toString('hex').toUpperCase(); // 10 karakter
 }
 
 export async function createStoreAdmin(input: CreateStoreAdminInput) {

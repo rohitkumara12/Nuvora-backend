@@ -10,6 +10,7 @@ import bcrypt from 'bcrypt';
 import { JournalReason, JournalType, PrismaClient, Role } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { SEED_CATEGORIES } from './seed-data/catalog';
+import { SEED_VOUCHERS } from './seed-data/vouchers';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
@@ -118,6 +119,7 @@ async function main() {
   console.log(`Password kedua akun: ${process.env.SEED_ADMIN_PASSWORD ? '(dari SEED_ADMIN_PASSWORD)' : ADMIN_PASSWORD}`);
 
   await seedCatalog([mainStore, bandungStore], superAdmin.id);
+  await seedVoucherTemplates(superAdmin.id);
 }
 
 function slugify(text: string) {
@@ -193,6 +195,21 @@ async function seedCatalog(stores: { id: string; name: string }[], createdById: 
 
   const [categories, products] = await Promise.all([prisma.category.count(), prisma.product.count()]);
   console.log(`📦 Katalog: ${categories} kategori, ${products} produk, ${createdStocks} stok baru dibuat`);
+}
+
+/** Template voucher otomatis (semua toko). Pemicu yang sudah punya template global dilewati. */
+async function seedVoucherTemplates(createdById: string) {
+  let created = 0;
+  for (const voucher of SEED_VOUCHERS) {
+    const existing = await prisma.voucher.findFirst({
+      where: { trigger: voucher.trigger, storeId: null, deletedAt: null },
+      select: { id: true },
+    });
+    if (existing) continue;
+    await prisma.voucher.create({ data: { ...voucher, createdById } });
+    created++;
+  }
+  console.log(`🎟️ Template voucher: ${created} baru dibuat`);
 }
 
 main()

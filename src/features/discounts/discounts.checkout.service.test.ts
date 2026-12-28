@@ -4,7 +4,7 @@ import { AppliedKind } from '@prisma/client';
 import { z } from 'zod';
 import type { AppliedDiscount } from './discount-engine';
 import { AppError } from '../../errors/appError';
-import { recordOrderDiscounts, toOrderDiscountRows } from './discounts.checkout.service';
+import { loadUserVoucher, recordOrderDiscounts, toOrderDiscountRows } from './discounts.checkout.service';
 import { CHECKOUT_QTY_MAX, applyDiscountsSchema } from './discounts.schema';
 
 const ORDER = '01900000-0000-7000-8000-0000000000f1';
@@ -151,16 +151,52 @@ describe('recordOrderDiscounts', () => {
     const { tx, calls } = fakeTx(1);
     await recordOrderDiscounts(tx, { orderId: ORDER, calculation: { applied: [minApplied, voucherApplied] }, orderItems });
     const args = calls.updateMany[0] as { where: unknown; data: { usedOrderId: string; usedAt: Date } };
-    assert.deepEqual(args.where, { id: 'uv-1', usedAt: null });
+    assert.deepEqual(args.where, { id: 'uv-1', usedAt: null, expiresAt: { gt: args.data.usedAt } });
     assert.equal(args.data.usedOrderId, ORDER);
     assert.ok(args.data.usedAt instanceof Date);
   });
 
-  it('voucher sudah dipakai order lain → 409', async () => {
+  it('voucher sudah dipakai order lain atau kedaluwarsa → 409', async () => {
     const { tx } = fakeTx(0);
     await assert.rejects(
       recordOrderDiscounts(tx, { orderId: ORDER, calculation: { applied: [voucherApplied] }, orderItems }),
       (err) => err instanceof AppError && err.status === 409,
     );
   });
+});
+
+describe('loadUserVoucher', () => {
+  const NOW = new Date('2026-12-28T05:00:00.000Z');
+  const params = { userId: 'user-1', userVoucherId: 'uv-1', storeId: STORE, now: NOW };
+  const row = {
+    id: 'uv-1',
+    usedAt: null,
+    expiresAt: new Date(NOW.getTime() + 1),
+    voucher: { name: 'Hemat', value: 5_000, isActive: true, deletedAt: null, expiresAt: null, storeId: null },
+  };
+
+  /** Database palsu: satu voucher (atau tidak ada), mencatat filter. */
+  function fakeDb(found: unknown) {
+    const wheres: unknown[] = [];
+    const db = { userVoucher: { findFirst: async (args: { where: unknown }) => (wheres.push(args.where), found) } };
+    return { db: db as unknown as Parameters<typeof loadUserVoucher>[0], wheres };
+  }
+  const rejectsWith = (found: unknown, reason: RegExp) =>
+    assert.rejects(loadUserVoucher(fakeDb(found).db, params), (err) => {
+      assert.ok(err instanceof AppError && err.status === 400);
+      assert.match((err.details as { userVoucherId: string[] }).userVoucherId[0], reason);
+      return true;
+    });
+
+  it('valid → kolom mesin saja, dicari berdasarkan pemilik', async () => {
+    const { db, wheres } = fakeDb(row);
+    const voucher = await loadUserVoucher(db, params);
+    assert.equal(voucher.userVoucherId, 'uv-1');
+    assert.equal('storeId' in voucher, false);
+    assert.deepEqual(wheres[0], { id: 'uv-1', userId: 'user-1' });
+  });
+
+  it('kedaluwarsa tepat sekarang → 400 kedaluwarsa', () => rejectsWith({ ...row, expiresAt: NOW }, /kedaluwarsa/));
+  it('sudah dipakai → 400 sudah dipakai', () => rejectsWith({ ...row, usedAt: NOW }, /sudah dipakai/));
+  it('tidak ada atau milik user lain → 400 tidak ditemukan', () => rejectsWith(null, /tidak ditemukan/));
 });

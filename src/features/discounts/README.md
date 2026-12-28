@@ -97,6 +97,7 @@ Paling banyak **satu voucher per order**, dihitung **setelah** diskon produk dan
 Persen: `min(floor(dasar * value / 100), maxDiscount)`; nominal: `min(value, dasar)`. `minPurchase` voucher
 dibandingkan dengan subtotal setelah diskon produk. Voucher yang tidak berlaku → 400 `details.userVoucherId`
 dengan alasannya (mis. "Produk voucher tidak ada di keranjang").
+Untuk mengecek tanpa error 400, pakai `POST /api/vouchers/validate` (`../vouchers/README.md`).
 
 Voucher bisa dipakai bila `UserVoucher` milik user, `usedAt` kosong, `expiresAt > now`, vouchernya aktif,
 belum dihapus, belum lewat `Voucher.expiresAt`, dan `storeId` null (semua toko) atau sama dengan toko pesanan.
@@ -182,7 +183,7 @@ await prisma.$transaction(async (tx) => {
     select: { id: true, items: { select: { id: true, productId: true } } },
   });
 
-  // Juga menandai voucher terpakai (usedAt, usedOrderId); 409 bila sudah dipakai order lain.
+  // Juga menandai voucher terpakai (usedAt, usedOrderId); 409 bila sudah dipakai order lain atau kedaluwarsa.
   await recordOrderDiscounts(tx, { orderId: order.id, calculation: calc, orderItems: order.items });
   // Stok: createStockJournals(calc.items.map((i) => ({ ..., quantity: i.quantity, reason: ORDER, orderId: order.id })), tx)
 });
@@ -197,7 +198,7 @@ await prisma.$transaction(async (tx) => {
 | `voucherDiscount` | Tidak perlu disimpan terpisah; sudah ada di `applied` dan `UserVoucher.usedOrderId` |
 
 `calculateOrderDiscounts` melempar `AppError` 400 (produk duplikat / tidak aktif, `details.items`; voucher,
-`details.userVoucherId`) dan 404 (toko). `recordOrderDiscounts` melempar 409 bila voucher sudah dipakai. `recordOrderDiscounts` wajib menerima `tx`. Diskon dibaca ulang di transaksi, jadi diskon yang
+`details.userVoucherId`) dan 404 (toko). `recordOrderDiscounts` melempar 409 bila voucher sudah dipakai atau kedaluwarsa. `recordOrderDiscounts` wajib menerima `tx`. Diskon dibaca ulang di transaksi, jadi diskon yang
 dinonaktifkan di antara pratinjau dan order tidak ikut terhitung.
 
 ### Checklist kesepakatan dengan pemilik Fitur 3

@@ -3,6 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/appError';
 import { statusWhere } from './discounts.admin.service';
 import { PRODUCT_DISCOUNT_TYPES } from './discounts.schema';
+import { unusableReason } from '../vouchers/voucher-usability';
 import {
   type CheckoutCalculation,
   type EngineDiscount,
@@ -72,53 +73,47 @@ export async function getActiveOrderDiscounts(storeId: string, now = new Date(),
 
 const VOUCHER_UNUSABLE = 'Voucher tidak dapat dipakai';
 
+const userVoucherSelect = {
+  id: true,
+  usedAt: true,
+  expiresAt: true,
+  voucher: {
+    select: {
+      name: true,
+      scope: true,
+      valueType: true,
+      value: true,
+      maxDiscount: true,
+      minPurchase: true,
+      productId: true,
+      isActive: true,
+      deletedAt: true,
+      expiresAt: true,
+      storeId: true,
+    },
+  },
+} satisfies Prisma.UserVoucherSelect;
+
 /**
  * Voucher milik `userId` yang masih bisa dipakai di toko ini: belum dipakai, belum kedaluwarsa,
  * vouchernya aktif, belum dihapus, dan berlaku untuk semua toko atau toko ini.
+ * Voucher milik user lain dianggap tidak ada, supaya keberadaannya tidak bocor.
  *
- * @throws AppError 400 `details.userVoucherId` bila tidak memenuhi.
+ * @throws AppError 400 `details.userVoucherId` berisi alasannya bila tidak memenuhi.
  */
 export async function loadUserVoucher(
   db: Db,
   params: { userId: string; userVoucherId: string; storeId: string; now: Date },
 ): Promise<EngineVoucher> {
   const { userId, userVoucherId, storeId, now } = params;
-  const uv = await db.userVoucher.findFirst({
-    where: {
-      id: userVoucherId,
-      userId,
-      usedAt: null,
-      expiresAt: { gt: now },
-      voucher: {
-        deletedAt: null,
-        isActive: true,
-        AND: [
-          { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-          { OR: [{ storeId: null }, { storeId }] },
-        ],
-      },
-    },
-    select: {
-      id: true,
-      voucher: {
-        select: {
-          name: true,
-          scope: true,
-          valueType: true,
-          value: true,
-          maxDiscount: true,
-          minPurchase: true,
-          productId: true,
-        },
-      },
-    },
-  });
-  if (!uv) {
-    throw AppError.badRequest(VOUCHER_UNUSABLE, {
-      userVoucherId: ['Voucher tidak ditemukan, sudah dipakai, kedaluwarsa, atau tidak berlaku di toko ini'],
-    });
-  }
-  return { userVoucherId: uv.id, ...uv.voucher };
+  const uv = await db.userVoucher.findFirst({ where: { id: userVoucherId, userId }, select: userVoucherSelect });
+  if (!uv) throw AppError.badRequest(VOUCHER_UNUSABLE, { userVoucherId: ['Voucher tidak ditemukan'] });
+
+  const reason = unusableReason(uv, storeId, now);
+  if (reason) throw AppError.badRequest(VOUCHER_UNUSABLE, { userVoucherId: [reason] });
+
+  const { name, scope, valueType, value, maxDiscount, minPurchase, productId } = uv.voucher;
+  return { userVoucherId: uv.id, name, scope, valueType, value, maxDiscount, minPurchase, productId };
 }
 
 export type CheckoutItemInput = { productId: string; quantity: number };
@@ -264,7 +259,7 @@ export function toOrderDiscountRows(
  * atau penghapusan diskon tidak mengubah riwayat pesanan.
  * Voucher yang dipakai ditandai terpakai (`usedAt`, `usedOrderId`).
  *
- * @throws AppError 409 bila voucher sudah dipakai order lain (mis. dua checkout bersamaan).
+ * @throws AppError 409 bila voucher sudah dipakai order lain (mis. dua checkout bersamaan) atau kedaluwarsa.
  * @returns jumlah baris yang disimpan
  *
  * @example
@@ -284,12 +279,13 @@ export async function recordOrderDiscounts(
 
   const userVoucherId = params.calculation.applied.find((a) => a.userVoucherId)?.userVoucherId;
   if (userVoucherId) {
+    const now = new Date();
     // `usedAt: null` di where: hanya satu order yang bisa menandai voucher ini.
     const used = await tx.userVoucher.updateMany({
-      where: { id: userVoucherId, usedAt: null },
-      data: { usedAt: new Date(), usedOrderId: params.orderId },
+      where: { id: userVoucherId, usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now, usedOrderId: params.orderId },
     });
-    if (used.count === 0) throw AppError.conflict('Voucher sudah dipakai');
+    if (used.count === 0) throw AppError.conflict('Voucher sudah dipakai atau kedaluwarsa');
   }
   return count;
 }

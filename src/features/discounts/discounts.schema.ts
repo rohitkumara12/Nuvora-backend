@@ -221,6 +221,11 @@ export const applyDiscountsSchema = z.object({
   userVoucherId: z.uuid('Voucher tidak valid').optional(),
 });
 
+// FEATURE 2 - SPRINT 5: Cek voucher (POST /api/vouchers/validate). Sama dengan apply, tetapi voucher wajib.
+export const validateVoucherSchema = applyDiscountsSchema.extend({
+  userVoucherId: z.uuid('Voucher tidak valid'),
+});
+
 export const discountIdParamSchema = z.object({ id: z.uuid('ID diskon tidak valid') });
 
 export type DiscountRules = z.infer<typeof discountRulesSchema>;
@@ -229,3 +234,4 @@ export type UpdateDiscountInput = z.infer<typeof updateDiscountSchema>;
 export type ListDiscountsQuery = z.infer<typeof listDiscountsQuerySchema>;
 export type DiscountIdParam = z.infer<typeof discountIdParamSchema>;
 export type ApplyDiscountsInput = z.infer<typeof applyDiscountsSchema>;
+export type ValidateVoucherInput = z.infer<typeof validateVoucherSchema>;

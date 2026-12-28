@@ -1,5 +1,7 @@
 import { Router } from 'express';
+import { authenticate } from '../../middlewares/authenticate';
 import { validate } from '../../middlewares/validate';
+import { validateVoucherSchema } from '../discounts/discounts.schema';
 import {
   adminCreateVoucher,
   adminDeleteVoucher,
@@ -13,6 +15,8 @@ import {
   updateVoucherSchema,
   voucherIdParamSchema,
 } from './vouchers.schema';
+import { listMyVouchers, validateVoucher } from './vouchers.user.controller';
+import { listMyVouchersQuerySchema } from './vouchers.user.schema';
 
 // Dipasang di bawah /api/admin/vouchers (sudah melewati authenticate + authorize admin).
 // Super admin: semua toko + voucher global. Store admin: hanya voucher tokonya (dicek di service).
@@ -28,3 +32,11 @@ adminVouchersRouter.patch(
   adminUpdateVoucher,
 );
 adminVouchersRouter.delete('/:id', validate({ params: voucherIdParamSchema }), adminDeleteVoucher);
+
+// Dipasang di bawah /api/vouchers. Voucher milik user yang login.
+export const userVouchersRouter = Router();
+userVouchersRouter.use(authenticate);
+
+// FEATURE 2 - SPRINT 5: Voucher Saya dan cek voucher checkout
+userVouchersRouter.get('/', validate({ query: listMyVouchersQuerySchema }), listMyVouchers);
+userVouchersRouter.post('/validate', validate({ body: validateVoucherSchema }), validateVoucher);
